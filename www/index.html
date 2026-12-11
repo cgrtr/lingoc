@@ -149,7 +149,7 @@ textarea{width:100%;font:inherit;font-size:17px;border:1px solid var(--line);bor
 .ws{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
 .grid{display:grid;gap:3px;user-select:none}
 .cell{min-height:0;aspect-ratio:1;padding:0;border-radius:8px;font:700 clamp(14px,2.4vw,19px) Rubik,sans-serif;background:var(--soft)}
-.cell.s{background:var(--sun);color:#121527}.cell.f{background:var(--blue2);color:#fff}
+.cell.s{background:var(--sun);color:#121527}.cell{position:relative}.cell.h{background:#ffb4a2;color:#121527;box-shadow:inset 0 0 0 2px #e4572e;animation:hpulse 1s ease 2}.cell sup{position:absolute;top:2px;right:4px;font-size:10px;line-height:1}@keyframes hpulse{50%{transform:scale(1.12)}}.clues li.hintable{cursor:pointer}.clues li.hintable:hover span{text-decoration:underline dotted}.cell.f{background:var(--blue2);color:#fff}
 .clues{margin:0;padding-left:20px;display:grid;gap:8px}.clues li{display:list-item}.clues li span{vertical-align:middle}.clues img{width:30px;height:30px;vertical-align:middle;margin-right:6px}.clues .done{opacity:.6}
 .slots,.tiles,.build{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}
 .slot{width:44px;height:52px;border-bottom:3px solid var(--line);display:grid;place-items:center;font:700 26px Rubik,sans-serif}.slot.ok{color:var(--ok);border-color:var(--ok)}

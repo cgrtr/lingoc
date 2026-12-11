@@ -212,12 +212,13 @@ function wSearch(b){const N=innerWidth<520?9:11;
         if(!ok)continue;for(let i=0;i<w.length;i++)g[r0+dr*i][c0+dc*i]=w[i];placed.push({r,cells:w.split('').map((_,i)=>[r0+dr*i,c0+dc*i]),found:false});done=true}}
     const AB='ABCDEFGHIKLMNOPRSTUWY';for(const row of g)for(let i=0;i<N;i++)if(!row[i])row[i]=AB[Math.floor(Math.random()*AB.length)];
     WR.cur={g,placed,sel:null}}
-  const st=WR.cur;const key=(a,c)=>a+','+c;const foundSet=new Set(st.placed.filter(p=>p.found).flatMap(p=>p.cells.map(([a,c])=>key(a,c))));
-  b.innerHTML=`<p class="muted">Türkçe anlamı verilen İngilizce kelimeleri tabloda bul. Kelimenin ilk harfine, sonra son harfine dokun (yatay, dikey ya da çapraz).</p>
-  <div class="ws"><div class="grid" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${st.g.map((row,a)=>row.map((ch,c)=>`<button class="cell${foundSet.has(key(a,c))?' f':''}${st.sel&&st.sel[0]===a&&st.sel[1]===c?' s':''}" data-a="${a}" data-c="${c}">${ch}</button>`).join('')).join('')}</div>
-  <ol class="clues">${st.placed.map(p=>`<li class="${p.found?'done':''}">${A.picURL(p.r)?`<img src="${A.picURL(p.r)}" alt="">`:''}<span>${esc(p.r[5])}${p.found?` = <b>${esc(p.r[0])}</b>`:` <span class="muted">(${p.r[0].length} harf)</span>`}</span></li>`).join('')}</ol></div>
+  const st=WR.cur;const key=(a,c)=>a+','+c;const foundSet=new Set(st.placed.filter(p=>p.found).flatMap(p=>p.cells.map(([a,c])=>key(a,c))));const hintSet=new Map();st.placed.filter(p=>!p.found&&p.h).forEach(p=>p.cells.slice(0,p.h).forEach(([a,c],i)=>{if(!hintSet.has(key(a,c)))hintSet.set(key(a,c),i+1)}));
+  b.innerHTML=`<p class="muted">Türkçe anlamı verilen İngilizce kelimeleri tabloda bul. Kelimenin ilk harfine, sonra son harfine dokun (yatay, dikey ya da çapraz). Bulamazsan listedeki kelimeye dokun: her dokunuşta sıradaki harfi tabloda yakarım.</p>
+  <div class="ws"><div class="grid" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${st.g.map((row,a)=>row.map((ch,c)=>`<button class="cell${foundSet.has(key(a,c))?' f':hintSet.has(key(a,c))?' h':''}${st.sel&&st.sel[0]===a&&st.sel[1]===c?' s':''}" data-a="${a}" data-c="${c}">${ch}${!foundSet.has(key(a,c))&&hintSet.has(key(a,c))?`<sup>${hintSet.get(key(a,c))}</sup>`:''}</button>`).join('')).join('')}</div>
+  <ol class="clues">${st.placed.map((p,pi)=>`<li class="${p.found?'done':'hintable'}" data-p="${pi}" title="İpucu için dokun">${A.picURL(p.r)?`<img src="${A.picURL(p.r)}" alt="">`:''}<span>${esc(p.r[5])}${p.found?` = <b>${esc(p.r[0])}</b>`:` <span class="muted">(${p.r[0].length} harf${p.h?`, ipucu ${p.h}/${p.r[0].length}`:''})</span>`}</span></li>`).join('')}</ol></div>
   <div class="row" style="margin-top:12px"><button id="ws-new">Yeni bulmaca</button><span class="muted">${st.placed.filter(p=>p.found).length} / ${st.placed.length} bulundu</span></div>`;
   $('#ws-new').onclick=()=>{WR.cur=null;wSearch(b)};
+  b.querySelectorAll('.clues li.hintable').forEach(x=>x.onclick=()=>{const p=st.placed[+x.dataset.p];p.h=Math.min((p.h||0)+1,p.cells.length);wSearch(b)});
   b.querySelectorAll('.cell').forEach(x=>x.onclick=()=>{const a=+x.dataset.a,c=+x.dataset.c;
     if(!st.sel){st.sel=[a,c];return wSearch(b)}
     const[a0,c0]=st.sel;st.sel=null;
