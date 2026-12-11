@@ -2,5 +2,11 @@
   "appId": "com.lingoc.app",
   "appName": "Lingoc",
   "webDir": "www",
-  "android": { "allowMixedContent": false }
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "url": "https://cgrtr.github.io/lingoc/",
+    "errorPath": "offline.html"
+  }
 }

@@ -46,5 +46,5 @@ document.addEventListener('DOMContentLoaded',function(){var b=document.getElemen
     try{await window.DILLAPP_AI.test();msg.textContent='Çalışıyor! Sayfa yenileniyor…';setTimeout(function(){location.reload()},800)}catch(e){msg.textContent='Olmadı: '+(e.code==='rate_limited'?'çok fazla istek, biraz bekle.':'anahtarı ya da model adını kontrol et.')}};
   document.getElementById('ai-del').onclick=function(){localStorage.removeItem(KEY);location.reload()}});
 
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(function(){});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname!=='localhost')navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
