@@ -213,17 +213,29 @@ function wSearch(b){const N=innerWidth<520?9:11;
     const AB='ABCDEFGHIKLMNOPRSTUWY';for(const row of g)for(let i=0;i<N;i++)if(!row[i])row[i]=AB[Math.floor(Math.random()*AB.length)];
     WR.cur={g,placed,sel:null}}
   const st=WR.cur;const key=(a,c)=>a+','+c;const foundSet=new Set(st.placed.filter(p=>p.found).flatMap(p=>p.cells.map(([a,c])=>key(a,c))));const hintSet=new Map();st.placed.filter(p=>!p.found&&p.h).forEach(p=>p.cells.slice(0,p.h).forEach(([a,c],i)=>{if(!hintSet.has(key(a,c)))hintSet.set(key(a,c),i+1)}));
-  b.innerHTML=`<p class="muted">Türkçe anlamı verilen İngilizce kelimeleri tabloda bul. Kelimenin ilk harfine, sonra son harfine dokun (yatay, dikey ya da çapraz). Bulamazsan listedeki kelimeye dokun: her dokunuşta sıradaki harfi tabloda yakarım.</p>
+  b.innerHTML=`<p class="muted">Türkçe anlamı verilen İngilizce kelimeleri tabloda bul. Parmağını kelimenin ilk harfinden son harfine kaydır ya da önce ilk, sonra son harfe dokun (yatay, dikey ya da çapraz). Bulamazsan listedeki kelimeye dokun: her dokunuşta sıradaki harfi tabloda yakarım.</p>
   <div class="ws"><div class="grid" style="grid-template-columns:repeat(${N},minmax(0,1fr))">${st.g.map((row,a)=>row.map((ch,c)=>`<button class="cell${foundSet.has(key(a,c))?' f':hintSet.has(key(a,c))?' h':''}${st.sel&&st.sel[0]===a&&st.sel[1]===c?' s':''}" data-a="${a}" data-c="${c}">${ch}${!foundSet.has(key(a,c))&&hintSet.has(key(a,c))?`<sup>${hintSet.get(key(a,c))}</sup>`:''}</button>`).join('')).join('')}</div>
   <ol class="clues">${st.placed.map((p,pi)=>`<li class="${p.found?'done':'hintable'}" data-p="${pi}" title="İpucu için dokun">${A.picURL(p.r)?`<img src="${A.picURL(p.r)}" alt="">`:''}<span>${esc(p.r[5])}${p.found?` = <b>${esc(p.r[0])}</b>`:` <span class="muted">(${p.r[0].length} harf${p.h?`, ipucu ${p.h}/${p.r[0].length}`:''})</span>`}</span></li>`).join('')}</ol></div>
   <div class="row" style="margin-top:12px"><button id="ws-new">Yeni bulmaca</button><span class="muted">${st.placed.filter(p=>p.found).length} / ${st.placed.length} bulundu</span></div>`;
   $('#ws-new').onclick=()=>{WR.cur=null;wSearch(b)};
   b.querySelectorAll('.clues li.hintable').forEach(x=>x.onclick=()=>{const p=st.placed[+x.dataset.p];p.h=Math.min((p.h||0)+1,p.cells.length);wSearch(b)});
-  b.querySelectorAll('.cell').forEach(x=>x.onclick=()=>{const a=+x.dataset.a,c=+x.dataset.c;
-    if(!st.sel){st.sel=[a,c];return wSearch(b)}
-    const[a0,c0]=st.sel;st.sel=null;
-    const hit=st.placed.find(p=>!p.found&&((p.cells[0][0]===a0&&p.cells[0][1]===c0&&p.cells.at(-1)[0]===a&&p.cells.at(-1)[1]===c)||(p.cells[0][0]===a&&p.cells[0][1]===c&&p.cells.at(-1)[0]===a0&&p.cells.at(-1)[1]===c0)));
-    if(hit){hit.found=true;A.speak(hit.r[0])}wSearch(b)})}
+  const grid=b.querySelector('.ws .grid'),cellAt=(x,y)=>{const e=document.elementFromPoint(x,y);return e&&e.closest&&e.closest('.ws .cell')};
+  const lineCells=(a0,c0,a1,c1)=>{const da=a1-a0,dc=c1-c0,n=Math.max(Math.abs(da),Math.abs(dc));if(!n)return[[a0,c0]];
+    if(da&&dc&&Math.abs(da)!==Math.abs(dc))return null;const sa=Math.sign(da),sc=Math.sign(dc);return Array.from({length:n+1},(_,i)=>[a0+sa*i,c0+sc*i])};
+  const paint=cells=>{grid.querySelectorAll('.cell.d').forEach(x=>x.classList.remove('d'));(cells||[]).forEach(([a,c])=>{const e=grid.querySelector(`[data-a="${a}"][data-c="${c}"]`);if(e)e.classList.add('d')})};
+  const tryHit=(a0,c0,a,c)=>{const hit=st.placed.find(p=>!p.found&&((p.cells[0][0]===a0&&p.cells[0][1]===c0&&p.cells.at(-1)[0]===a&&p.cells.at(-1)[1]===c)||(p.cells[0][0]===a&&p.cells[0][1]===c&&p.cells.at(-1)[0]===a0&&p.cells.at(-1)[1]===c0)));
+    if(hit){hit.found=true;A.speak(hit.r[0])}return hit};
+  let drag=null;
+  grid.addEventListener('pointerdown',e=>{const x=e.target.closest('.cell');if(!x)return;e.preventDefault();try{grid.setPointerCapture(e.pointerId)}catch(_){}
+    drag={a:+x.dataset.a,c:+x.dataset.c,end:[+x.dataset.a,+x.dataset.c]};paint([[drag.a,drag.c]])});
+  grid.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const x=cellAt(e.clientX,e.clientY);if(!x)return;
+    const a=+x.dataset.a,c=+x.dataset.c,cells=lineCells(drag.a,drag.c,a,c);if(cells){drag.end=[a,c];paint(cells)}});
+  const up=e=>{if(!drag)return;const{a:a0,c:c0}=drag,[a,c]=drag.end;drag=null;
+    if(a===a0&&c===c0){if(!st.sel){st.sel=[a,c];return wSearch(b)}const[s0,s1]=st.sel;st.sel=null;
+      if(s0===a&&s1===c)return wSearch(b);const h=tryHit(s0,s1,a,c);if(!h)flash();return wSearch(b)}
+    st.sel=null;const h=tryHit(a0,c0,a,c);if(h)return wSearch(b);flash()};
+  const flash=()=>{grid.querySelectorAll('.cell.d,.cell.s').forEach(x=>{x.classList.remove('d','s');x.classList.add('x')});setTimeout(()=>wSearch(b),350)};
+  grid.addEventListener('pointerup',up);grid.addEventListener('pointercancel',()=>{drag=null;paint([])})}
 function wAnagram(b){if(!WR.cur){const r=wordsFor(1,4,10)[0];if(!r){b.innerHTML='<p class="muted">Kelime bulunamadı.</p>';return}
     let letters=r[0].split('');do{letters=A.shuffle(letters.slice())}while(letters.join('')===r[0]&&r[0].length>1);WR.cur={r,letters:letters.map((ch,i)=>({ch,i,used:false})),ans:[],hint:0}}
   const st=WR.cur,r=st.r,solved=st.ans.map(x=>x.ch).join('')===r[0];
