@@ -18,6 +18,7 @@ const pct=(a,b)=>b?Math.round(100*a/b):0;
 async function boot(){
   try{C=await (await fetch('content.json')).json()}catch(e){}
   try{GR.T=(await (await fetch('grammar.json')).json()).topics||[]}catch(e){}
+  try{YD.T=(await (await fetch('yds.json')).json()).topics||[]}catch(e){}
   try{if(window.claude?.use){const t=await claude.use('tts');if(t){TTS=t;t.onState(({state})=>{ttsState=state;const b=$('#l-play');if(b)b.textContent=state==='speaking'?'Duraklat':state==='paused'?'Devam et':'Dinle'})}}}catch(e){}
   try{const db=await claude.use?.('db');if(db){const snap=await db.collection('content').get();let ch=false;
     for(const d of snap.docs){const x=d.data();if(!x||!x.kind||!x.item)continue;const arr=GEN[x.kind];if(arr&&!arr.some(y=>y.id===x.item.id)){arr.push(x.item);ch=true}}
@@ -61,7 +62,7 @@ Return JSON: {"title":"title","text":"paragraphs separated by \\n\\n","qs":[{"q"
 
 // ---------- shared: question block
 function qBlock(it,key,onDone){const r=res();const prev=r[it.id];
-  const html=`<div class="qs">${it.qs.map((q,i)=>`<div class="qq" data-q="${i}"><p><b>${i+1}.</b> ${esc(q.q)}</p><div class="opts">${q.o.map((o,j)=>`<button data-q="${i}" data-o="${j}">${'ABCD'[j]}) ${esc(o)}</button>`).join('')}</div><p class="res" data-e="${i}"></p></div>`).join('')}</div>
+  const html=`<div class="qs">${it.qs.map((q,i)=>`<div class="qq" data-q="${i}">${q.p?`<div class="passage">${esc(q.p)}</div>`:''}<p><b>${i+1}.</b> ${esc(q.q)}</p><div class="opts">${q.o.map((o,j)=>`<button data-q="${i}" data-o="${j}">${'ABCDE'[j]}) ${esc(o)}</button>`).join('')}</div><p class="res" data-e="${i}"></p></div>`).join('')}</div>
   <div class="row" style="margin-top:12px"><button class="g4" id="${key}-check">Cevapları kontrol et</button><span class="muted" id="${key}-score">${prev!=null?`Önceki sonucun: ${prev} / ${it.qs.length}`:''}</span></div>`;
   return{html,bind(root){const sel={};
     root.querySelectorAll('.qq .opts button').forEach(b=>b.onclick=()=>{if(root.dataset.done)return;const q=+b.dataset.q;sel[q]=+b.dataset.o;
@@ -354,6 +355,8 @@ function grBody(bl){return bl.map(b=>{
   case'tbl':return`<div class="scroll"><table class="gtbl"><thead><tr>${b.rows[0].map(c=>`<th>${fmt(c)}</th>`).join('')}</tr></thead><tbody>${b.rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   case'eg':return`<ul class="geg">${b.items.map(([en,tr])=>`<li>${sayBtn(en)}<div><b>${fmt(en)}</b><br><span class="muted">${fmt(tr)}</span></div></li>`).join('')}</ul>`;
   case'warn':return`<div class="gbox warn"><b>Türkler için dikkat</b>${b.items.map(x=>`<p>${fmt(x)}</p>`).join('')}</div>`;
+  case'trap':return`<div class="gbox trap"><b>Sınav tuzağı</b>${b.items.map(x=>`<p>${fmt(x)}</p>`).join('')}</div>`;
+  case'tac':return`<div class="gbox tac"><b>Taktik</b>${b.items.map(x=>`<p>${fmt(x)}</p>`).join('')}</div>`;
   case'tip':return`<div class="gbox tip"><b>İpucu</b>${b.items.map(x=>`<p>${fmt(x)}</p>`).join('')}</div>`;
   case'sum':return`<div class="gbox sum"><b>Özet</b><ul>${b.items.map(x=>`<li>${fmt(x)}</li>`).join('')}</ul></div>`;
   case'err':return`<div class="gerr"><b>Sık yapılan hatalar</b><ul>${b.items.map(([w,r,n])=>`<li><span class="gx">✗ ${fmt(w)}</span><span class="gok">✓ ${fmt(r)}</span>${n?`<span class="muted">${fmt(n)}</span>`:''}</li>`).join('')}</ul></div>`;
@@ -389,6 +392,40 @@ function grTopic(el,t){const qb=qBlock(t,'gr');const fb=t.fill&&t.fill.length?fi
   if(nx)$('#gr-next').onclick=()=>{GR.open=nx.id;GR.level=nx.level;A.views.gramer();scrollTo(0,0)};
   el.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{stopAudio();setTimeout(()=>playLines([{s:'N',t:b.dataset.say.replace(/\*\*/g,'')}],1),80)})}
 A.grammarTopics=()=>GR.T;
+
+// ---------- YDS / YÖKDİL
+const YD={T:[],open:null,mix:null};
+const ydDone=(t,r)=>(r[t.id]||0)>=Math.ceil(t.qs.length*.8);
+A.views.yds=function(){const el=$('#m-yds');if(!el)return;const r=res();
+  if(YD.mix)return ydMix(el);
+  if(YD.open){const t=YD.T.find(x=>x.id===YD.open);if(t)return ydTopic(el,t)}
+  const cats=[...new Set(YD.T.map(t=>t.level))];let n=0;
+  el.innerHTML=`<h2 style="font-size:32px">YDS / YÖKDİL</h2>
+  <p class="muted">Sınavın her soru tipi için taktikler, kısa yollar, "bu kelimeden sonra bu gelir" kalıpları, sınav tuzakları ve sınav formatında (5 şıklı) alıştırmalar. Önce "Sınavı tanı" konusuyla başla; sınavdan önce "Hap bilgiler" kartını tekrar et.</p>
+  <div class="row" style="margin-top:10px"><button class="g4" id="yd-mix">Karışık deneme: 20 soru</button><span class="muted">${YD.T.filter(t=>ydDone(t,r)).length} / ${YD.T.length} konu tamamlandı</span></div>
+  ${cats.map(c=>`<h3 class="ycat">${esc(c)}</h3><div class="items">${YD.T.filter(t=>t.level===c).map(t=>{n++;const sc=r[t.id];return`<button class="item" data-id="${esc(t.id)}"><b>${n}. ${esc(t.title)}</b><span>${t.qs.length+(t.fill?t.fill.length:0)} soru${sc!=null?` · ${sc}/${t.qs.length} ${ydDone(t,r)?'✓ tamamlandı':'· tekrar dene'}`:''}</span></button>`}).join('')}</div>`).join('')}`;
+  $('#yd-mix').onclick=()=>{YD.mix=1;A.views.yds();scrollTo(0,0)};
+  el.querySelectorAll('.item').forEach(b=>b.onclick=()=>{YD.open=b.dataset.id;A.views.yds();scrollTo(0,0)})};
+function ydTopic(el,t){const qb=qBlock(t,'yd');const fb=t.fill&&t.fill.length?fillBlock(t):null;const k=YD.T.indexOf(t);const nx=YD.T[k+1];
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><button id="yd-back">← Konular</button><span class="pill">${k+1}/${YD.T.length}</span></div>
+  <p class="muted" style="margin:12px 0 0">${esc(t.level)}</p><h2 style="font-size:30px;margin-top:4px">${esc(t.title)}</h2>
+  <div class="reader gram">${grBody(t.body)}</div>
+  <h3 class="gh" style="margin-top:26px">Sınav formatında alıştırma</h3><div id="yd-q">${qb.html}</div>
+  ${fb?`<h3 class="gh" style="margin-top:26px">Yazarak pekiştir</h3><p class="muted" style="font-size:15px">Büyük/küçük harf ve sondaki nokta önemli değil.</p><div id="yd-f">${fb.html}</div>`:''}
+  ${nx?`<div class="row" style="margin-top:20px"><button id="yd-next">Sonraki konu: ${esc(nx.title)} →</button></div>`:''}`;
+  qb.bind($('#yd-q'));if(fb)fb.bind($('#yd-f'));
+  $('#yd-back').onclick=()=>{YD.open=null;A.views.yds();scrollTo(0,0)};
+  if(nx)$('#yd-next').onclick=()=>{YD.open=nx.id;A.views.yds();scrollTo(0,0)};
+  el.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{stopAudio();setTimeout(()=>playLines([{s:'N',t:b.dataset.say.replace(/\*\*/g,'')}],1),80)})}
+function ydMix(el){const pool=YD.T.filter(t=>t.id!=='y-strateji').flatMap(t=>t.qs.filter(q=>!q.p).map(q=>({...q,e:q.e+' ('+t.title+')'})));
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  const it={id:'y-mix',qs:pool.slice(0,20)};const qb=qBlock(it,'ym',n=>{$('#ym-score').textContent+=` · YDS puan karşılığı yaklaşık ${Math.round(n/20*100)}`});
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><button id="yd-back">← Konular</button><span class="pill">Karışık deneme</span></div>
+  <h2 style="font-size:30px;margin-top:12px">Karışık deneme: 20 soru</h2><p class="muted">Tüm konulardan rastgele 20 soru. Hedef süre: 25 dakika. Bitirince cevapları kontrol et; her açıklamanın sonunda sorunun ait olduğu konu yazar.</p><div id="ym-q">${qb.html}</div>
+  <div class="row" style="margin-top:16px"><button id="ym-new">Yeni 20 soru</button></div>`;
+  qb.bind($('#ym-q'));
+  $('#yd-back').onclick=()=>{YD.mix=null;A.views.yds();scrollTo(0,0)};
+  $('#ym-new').onclick=()=>{ydMix(el);scrollTo(0,0)}}
 
 // ---------- home tiles
 A.homeSkills=function(){const el=$('#skills');if(!el)return;const r=res();
