@@ -127,14 +127,14 @@ function readItem(el,it){const qb=qBlock(it,'rd');
 
 // ---------- LISTENING
 let LS={level:null,open:null,rate:1};
-const VOICE={A:'airy',B:'rounded',N:'buttery'};
+const VOICE={A:'airy',B:'rounded',C:'buttery',N:'buttery'};
 async function playLines(lines,rate){
   if(TTS){try{if(ttsState==='speaking'){TTS.pause();return}if(ttsState==='paused'){TTS.resume();return}
       await TTS.speak(lines.map(l=>({text:l.t.slice(0,1900),voice:VOICE[l.s]||'buttery',language:'en',rate})))}catch(e){}return}
   try{if(speechSynthesis.speaking){if(speechSynthesis.paused)speechSynthesis.resume();else speechSynthesis.pause();return}
     speechSynthesis.cancel();const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
     lines.forEach(l=>{const u=new SpeechSynthesisUtterance(l.t);u.lang='en-US';u.rate=rate*0.95;
-      if(vs.length>1)u.voice=vs[l.s==='B'?1:0];if(l.s==='B')u.pitch=1.15;if(l.s==='A')u.pitch=.95;speechSynthesis.speak(u)})}catch(e){}}
+      if(vs.length>1)u.voice=vs[l.s==='B'?1:0];if(l.s==='B')u.pitch=1.15;if(l.s==='A')u.pitch=.95;if(l.s==='C')u.pitch=1.3;speechSynthesis.speak(u)})}catch(e){}}
 function stopAudio(){try{TTS&&TTS.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 A.views.dinleme=function(){const el=$('#m-dinleme');if(!LS.level)LS.level=A.placed;
   if(LS.open){const it=items('listen').find(x=>x.id===LS.open);if(it)return listenItem(el,it)}
@@ -154,7 +154,7 @@ function listenItem(el,it){const qb=qBlock(it,'ls',()=>{$('#ls-tr').hidden=false
   ${TTS?'':'<p class="muted" style="margin:8px 0 0;font-size:14px">Ses tarayıcının kendi sesiyle çalınıyor.</p>'}</div>
   <h3 style="font-size:24px;margin-top:20px">Sorular</h3><div id="ls-q">${qb.html}</div>
   <div class="row" style="margin-top:16px"><button id="ls-show">Metni göster</button></div>
-  <div id="ls-tr" class="reader" hidden>${it.lines.map(l=>`<p>${two?`<b>${l.s==='A'?'A':l.s==='B'?'B':''}:</b> `:''}${tokenHTML(l.t).replace(/^<p>|<\/p>$/g,'')}</p>`).join('')}</div>`;
+  <div id="ls-tr" class="reader" hidden>${it.lines.map(l=>`<p>${two?`<b>${l.s==='N'?'':l.s}:</b> `:''}${tokenHTML(l.t).replace(/^<p>|<\/p>$/g,'')}</p>`).join('')}</div>`;
   $('#ls-back').onclick=()=>{stopAudio();LS.open=null;A.views.dinleme()};
   $('#l-play').onclick=()=>playLines(it.lines,LS.rate);
   $('#l-stop').onclick=()=>{stopAudio();setTimeout(()=>playLines(it.lines,LS.rate),150)};
