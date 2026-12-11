@@ -14,18 +14,19 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm install
       - run: npx cap add android
+      - run: npx capacitor-assets generate --android --iconBackgroundColor "#2340d9" --splashBackgroundColor "#2340d9"
       - run: npx cap sync android
       - name: APK derle
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Dillapp.apk
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Lingoc.apk
       - uses: actions/upload-artifact@v4
-        with: { name: Dillapp-apk, path: Dillapp.apk }
+        with: { name: Lingoc-apk, path: Lingoc.apk }
       - name: Sürüm yayınla
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Dillapp (son sürüm)
-          body: "Android telefona kurmak için Dillapp.apk dosyasını indir."
-          files: Dillapp.apk
+          name: Lingoc (son sürüm)
+          body: "Android telefona kurmak için Lingoc.apk dosyasını indir."
+          files: Lingoc.apk
           make_latest: true

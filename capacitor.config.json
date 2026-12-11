@@ -1,6 +1,6 @@
 {
-  "appId": "com.dillapp.app",
-  "appName": "Dillapp",
+  "appId": "com.lingoc.app",
+  "appName": "Lingoc",
   "webDir": "www",
   "android": { "allowMixedContent": false }
 }

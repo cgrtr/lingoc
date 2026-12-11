@@ -1,4 +1,4 @@
-// Dillapp modules: writing, listening, reading, essay. Uses window.APP from index.html.
+// Lingoc modules: writing, listening, reading, essay. Uses window.APP from index.html.
 {
 const A=window.APP;
 const $=s=>document.querySelector(s);
