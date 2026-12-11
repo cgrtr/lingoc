@@ -343,37 +343,57 @@ function eResult(el){const v=ES.result;
 
 // ---------- grammar
 const GR={T:[],level:null,open:null};
-const fmt=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
-function grBody(paras){return paras.map(p=>{const L=p.split('\n');
-  if(L.every(l=>l.trim().startsWith('|'))){const rows=L.map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));
-    return`<div class="scroll"><table class="gtbl"><thead><tr>${rows[0].map(c=>`<th>${fmt(c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
-  if(L.every(l=>l.trim().startsWith('• ')))return`<ul>${L.map(l=>`<li>${fmt(l.trim().slice(2))}</li>`).join('')}</ul>`;
-  return`<p>${L.map(fmt).join('<br>')}</p>`}).join('')}
+const fmt=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*([^*\s][^*]*?)\*/g,'<i class="gwrong">$1</i>');
+const sayBtn=en=>`<button class="mini-say" data-say="${esc(en)}" aria-label="Dinle">🔊</button>`;
+function grBody(bl){return bl.map(b=>{
+  if(typeof b==='string')return`<p>${fmt(b)}</p>`;
+  switch(b.k){
+  case'h':return`<h3 class="gh">${fmt(b.t)}</h3>`;
+  case'p':return`<p>${fmt(b.t)}</p>`;
+  case'ul':return`<ul class="gul">${b.items.map(x=>`<li>${fmt(x)}</li>`).join('')}</ul>`;
+  case'tbl':return`<div class="scroll"><table class="gtbl"><thead><tr>${b.rows[0].map(c=>`<th>${fmt(c)}</th>`).join('')}</tr></thead><tbody>${b.rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  case'eg':return`<ul class="geg">${b.items.map(([en,tr])=>`<li>${sayBtn(en)}<div><b>${fmt(en)}</b><br><span class="muted">${fmt(tr)}</span></div></li>`).join('')}</ul>`;
+  case'warn':return`<div class="gbox warn"><b>Türkler için dikkat</b>${b.items.map(x=>`<p>${fmt(x)}</p>`).join('')}</div>`;
+  case'tip':return`<div class="gbox tip"><b>İpucu</b>${b.items.map(x=>`<p>${fmt(x)}</p>`).join('')}</div>`;
+  case'sum':return`<div class="gbox sum"><b>Özet</b><ul>${b.items.map(x=>`<li>${fmt(x)}</li>`).join('')}</ul></div>`;
+  case'err':return`<div class="gerr"><b>Sık yapılan hatalar</b><ul>${b.items.map(([w,r,n])=>`<li><span class="gx">✗ ${fmt(w)}</span><span class="gok">✓ ${fmt(r)}</span>${n?`<span class="muted">${fmt(n)}</span>`:''}</li>`).join('')}</ul></div>`;
+  }return''}).join('')}
+const gnorm=x=>String(x).toLowerCase().replace(/[’‘`]/g,"'").replace(/[.!?,;:]+$/,'').replace(/\s+/g,' ').trim();
+function fillBlock(t){const r=res();const prev=r[t.id+':f'];
+  return{html:`<div class="fills">${t.fill.map((f,i)=>`<div class="qq" data-f="${i}"><p><b>${i+1}.</b> ${fmt(f.q)}</p><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-f="${i}" aria-label="Cevap ${i+1}"><p class="res" data-fe="${i}"></p></div>`).join('')}</div>
+  <div class="row" style="margin-top:12px"><button class="g4" id="gf-check">Kontrol et</button><span class="muted" id="gf-score">${prev!=null?`Önceki sonucun: ${prev} / ${t.fill.length}`:''}</span></div>`,
+  bind(root){const ins=[...root.querySelectorAll('input[data-f]')];ins.forEach((x,i)=>x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(ins[i+1])ins[i+1].focus();else $('#gf-check').click()}});
+    $('#gf-check').onclick=()=>{let n=0;
+    t.fill.forEach((f,i)=>{const inp=root.querySelector(`input[data-f="${i}"]`);const v=gnorm(inp.value);const ok=v&&f.a.some(a=>gnorm(a)===v);if(ok)n++;
+      inp.classList.toggle('ok',ok);inp.classList.toggle('bad',!ok);
+      root.querySelector(`[data-fe="${i}"]`).innerHTML=(ok?'<span style="color:var(--ok)">Doğru.</span> ':`<span style="color:var(--red)">${v?'Yanlış.':'Boş.'}</span> Doğru cevap: <b>${esc(f.a[0])}</b>. `)+fmt(f.e||'')});
+    r[t.id+':f']=n;A.save();$('#gf-score').textContent=`${n} / ${t.fill.length} doğru`}}}}
 A.views.gramer=function(){const el=$('#m-gramer');if(!el)return;if(!GR.level)GR.level=A.placed;const r=res();
   if(GR.open){const t=GR.T.find(x=>x.id===GR.open);if(t)return grTopic(el,t)}
   const list=GR.T.filter(t=>t.level===GR.level);
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:32px">Gramer</h2><select id="gr-lv" aria-label="Seviye">${lvOptions(GR.level)}</select></div>
-  <p class="muted">Konular kolaydan zora sıralı. Her konuda kısa Türkçe anlatım, örnek cümleler ve 10 soruluk bir test var. 8 ve üstü doğru yaparsan konu tamamlanmış sayılır.</p>
-  <div class="items">${list.length?list.map((t,i)=>{const sc=r[t.id];return`<button class="item" data-id="${esc(t.id)}"><b>${i+1}. ${esc(t.title)}</b><span>${t.level} · 10 soru${sc!=null?` · ${sc}/10 ${sc>=8?'✓ tamamlandı':'· tekrar dene'}`:''}</span></button>`}).join(''):'<p class="muted">Bu seviyede konu yok.</p>'}</div>`;
+  <p class="muted">Konular kolaydan zora sıralı. Her konuda ayrıntılı Türkçe anlatım, tablolar, Türkler için dikkat notları, sık yapılan hatalar, özet ve iki tür alıştırma var. Şıklı alıştırmada %80 ve üstü yaparsan konu tamamlanmış sayılır.</p>
+  <div class="items">${list.length?list.map((t,i)=>{const sc=r[t.id];return`<button class="item" data-id="${esc(t.id)}"><b>${i+1}. ${esc(t.title)}</b><span>${t.level} · ${t.qs.length+(t.fill?t.fill.length:0)} alıştırma${sc!=null?` · ${sc}/${t.qs.length} ${sc>=Math.ceil(t.qs.length*.8)?'✓ tamamlandı':'· tekrar dene'}`:''}</span></button>`}).join(''):'<p class="muted">Bu seviyede konu yok.</p>'}</div>`;
   $('#gr-lv').onchange=e=>{GR.level=e.target.value;A.views.gramer()};
   el.querySelectorAll('.item').forEach(b=>b.onclick=()=>{GR.open=b.dataset.id;A.views.gramer();scrollTo(0,0)})};
-function grTopic(el,t){const qb=qBlock(t,'gr');const list=GR.T.filter(x=>x.level===t.level);const k=list.indexOf(t);const nx=list[k+1]||GR.T[GR.T.indexOf(t)+1];
+function grTopic(el,t){const qb=qBlock(t,'gr');const fb=t.fill&&t.fill.length?fillBlock(t):null;const list=GR.T.filter(x=>x.level===t.level);const k=list.indexOf(t);const nx=list[k+1]||GR.T[GR.T.indexOf(t)+1];
   el.innerHTML=`<div class="row" style="justify-content:space-between"><button id="gr-back">← Konular</button><span class="pill">${t.level} · ${k+1}/${list.length}</span></div>
   <h2 style="font-size:30px;margin-top:12px">${esc(t.title)}</h2>
   <div class="reader gram">${grBody(t.body)}</div>
-  ${t.eg.length?`<div class="box"><b>Örnekler</b><ul class="geg">${t.eg.map(([en,tr])=>`<li><button class="mini-say" data-say="${esc(en)}" aria-label="Dinle">🔊</button> <b>${esc(en)}</b><br><span class="muted">${esc(tr)}</span></li>`).join('')}</ul></div>`:''}
-  <h3 style="font-size:22px;margin-top:22px">Test</h3><div id="gr-q">${qb.html}</div>
-  ${nx?`<div class="row" style="margin-top:16px"><button id="gr-next">Sonraki konu: ${esc(nx.title)} →</button></div>`:''}`;
-  qb.bind($('#gr-q'));
+  ${t.eg&&t.eg.length?`<div class="box"><b>Örnekler</b>${grBody([{k:'eg',items:t.eg}])}</div>`:''}
+  <h3 class="gh" style="margin-top:26px">Alıştırma 1: Doğru seçeneği işaretle</h3><div id="gr-q">${qb.html}</div>
+  ${fb?`<h3 class="gh" style="margin-top:26px">Alıştırma 2: Yazarak cevapla</h3><p class="muted" style="font-size:15px">Boşluğu doldur ya da cümleyi düzelt. Büyük/küçük harf ve sondaki nokta önemli değil.</p><div id="gr-f">${fb.html}</div>`:''}
+  ${nx?`<div class="row" style="margin-top:20px"><button id="gr-next">Sonraki konu: ${esc(nx.title)} →</button></div>`:''}`;
+  qb.bind($('#gr-q'));if(fb)fb.bind($('#gr-f'));
   $('#gr-back').onclick=()=>{GR.open=null;A.views.gramer();scrollTo(0,0)};
   if(nx)$('#gr-next').onclick=()=>{GR.open=nx.id;GR.level=nx.level;A.views.gramer();scrollTo(0,0)};
-  el.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{stopAudio();setTimeout(()=>playLines([{s:'N',t:b.dataset.say}],1),80)})}
+  el.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{stopAudio();setTimeout(()=>playLines([{s:'N',t:b.dataset.say.replace(/\*\*/g,'')}],1),80)})}
 A.grammarTopics=()=>GR.T;
 
 // ---------- home tiles
 A.homeSkills=function(){const el=$('#skills');if(!el)return;const r=res();
   const done=k=>Object.keys(r).filter(id=>items(k).some(x=>x.id===id)).length;
-  el.innerHTML=[['gramer','Gramer',`${GR.T.filter(t=>(r[t.id]||0)>=8).length} / ${GR.T.length} konu`],['okuma','Okuma',`${done('read')} metin okundu`],['dinleme','Dinleme',`${done('listen')} dinleme`],['yazma','Yazma','çeviri ve bulmaca'],['essay','Essay',`${HIST.length} yazı`]].map(([h,t,s])=>`<a href="#${h}">${t}<small>${esc(s)}</small></a>`).join('')};
+  el.innerHTML=[['gramer','Gramer',`${GR.T.filter(t=>(r[t.id]||0)>=Math.ceil(t.qs.length*.8)).length} / ${GR.T.length} konu`],['okuma','Okuma',`${done('read')} metin okundu`],['dinleme','Dinleme',`${done('listen')} dinleme`],['yazma','Yazma','çeviri ve bulmaca'],['essay','Essay',`${HIST.length} yazı`]].map(([h,t,s])=>`<a href="#${h}">${t}<small>${esc(s)}</small></a>`).join('')};
 
 window.APP_INIT=boot;
 if(A.W.length){boot()}
