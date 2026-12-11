@@ -46,5 +46,13 @@ document.addEventListener('DOMContentLoaded',function(){var b=document.getElemen
     try{await window.DILLAPP_AI.test();msg.textContent='Çalışıyor! Sayfa yenileniyor…';setTimeout(function(){location.reload()},800)}catch(e){msg.textContent='Olmadı: '+(e.code==='rate_limited'?'çok fazla istek, biraz bekle.':'anahtarı ya da model adını kontrol et.')}};
   document.getElementById('ai-del').onclick=function(){localStorage.removeItem(KEY);location.reload()}});
 
-if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname!=='localhost')navigator.serviceWorker.register('sw.js').catch(function(){});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname!=='localhost'){
+  var hadSW=!!navigator.serviceWorker.controller,reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadSW&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
+    var chk=function(){reg.update().catch(function(){})};
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk()});
+    setInterval(chk,30*60*1000);
+  }).catch(function(){});
+}
 })();
