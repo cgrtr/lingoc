@@ -128,11 +128,11 @@ td .en{font-weight:700;font-size:17px}
 .blank{display:inline-block;min-width:4em;border-bottom:3px solid var(--sun);color:var(--sun)}
 .idk{background:none!important;border:1px solid var(--line)!important}
 .fb{margin-top:12px;padding:12px 14px;border-radius:14px}.fb.okk{background:light-dark(#d9f3e6,#123d2a)}.fb.bad{background:light-dark(#fde2e3,#4a1c20)}
-.skills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.skills{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}
 .skills a{display:block;text-decoration:none;color:#fff;background:rgba(255,255,255,.1);border-radius:14px;padding:10px 12px;font-weight:600}
 .skills a small{display:block;font-weight:400;color:#dfe4ff;font-size:13px}
 @media(max-width:600px){.skills{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.items{display:grid;gap:8px;margin-top:12px}
+.items{display:grid;gap:8px;margin-top:12px}.gtbl{margin:6px 0 16px;font-size:16px}.gtbl th,.gtbl td{border:1px solid var(--line);padding:6px 10px;text-align:left}.gtbl th{background:var(--soft)}.geg{list-style:none;padding:0;margin:8px 0 0}.geg li{padding:8px 0;border-bottom:1px solid var(--line)}.geg li:last-child{border:0}.mini-say{min-height:32px;padding:2px 8px;font-size:15px}
 .item{display:block;text-align:left;padding:14px 16px;min-height:auto;border:1px solid var(--line);background:var(--bg);font-weight:500}
 .item b{display:block;font-size:17px}.item span{color:var(--mute);font-size:14px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.tabs button{border:1px solid var(--line);background:var(--bg)}.tabs button.on{background:var(--ink);color:var(--bg)}
@@ -180,7 +180,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding
 <div id="load"><div><b>Lingoc</b><p id="loadmsg">Kelimeler yükleniyor…</p></div></div>
 <header><div class="wrap">
 <h1><svg width="30" height="30" aria-hidden="true" style="display:block;flex:none;border-radius:8px;box-shadow:0 0 0 2px rgba(255,255,255,.75)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b5cff"/><stop offset="1" stop-color="#1e2fb8"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#lgg)"/><path d="M236 300v40c0 22 50 24 50 56c0 32-44 38-72 24" fill="none" stroke="#fff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/><rect x="88" y="84" width="336" height="250" rx="100" fill="#fff"/><path d="M190 150V270H258" fill="none" stroke="#2340d9" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/><path d="M304 186a44 44 0 0 1 0 66M336 160a80 80 0 0 1 0 118" fill="none" stroke="#7d95ff" stroke-width="24" stroke-linecap="round"/></svg>Lingoc</h1>
-<nav id="nav"><a href="#ana">Ana sayfa</a><a href="#kartlar">Kelime</a><a href="#okuma">Okuma</a><a href="#dinleme">Dinleme</a><a href="#yazma">Yazma</a><a href="#essay">Essay</a><a href="#sozluk">Sözlük</a><a href="#ayarlar">Ayarlar</a></nav>
+<nav id="nav"><a href="#ana">Ana sayfa</a><a href="#kartlar">Kelime</a><a href="#gramer">Gramer</a><a href="#okuma">Okuma</a><a href="#dinleme">Dinleme</a><a href="#yazma">Yazma</a><a href="#essay">Essay</a><a href="#sozluk">Sözlük</a><a href="#ayarlar">Ayarlar</a></nav>
 </div></header>
 
 <main>
@@ -232,6 +232,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding
 
 <div id="v-yazma" class="hide"><section class="band"><div class="wrap panel" id="m-yazma"></div></section></div>
 <div id="v-dinleme" class="hide"><section class="band"><div class="wrap panel" id="m-dinleme"></div></section></div>
+<div id="v-gramer" class="hide"><section class="band"><div class="wrap panel" id="m-gramer"></div></section></div>
 <div id="v-okuma" class="hide"><section class="band"><div class="wrap panel" id="m-okuma"></div></section></div>
 <div id="v-essay" class="hide"><section class="band"><div class="wrap panel" id="m-essay"></div></section></div>
 <div id="v-sozluk" class="hide"><section class="band"><div class="wrap">
@@ -543,7 +544,7 @@ function renderPlaced(){const el=$('#placed');if(!el)return;
 
 // ---------- routing
 let cur='ana';
-function route(){let h=location.hash.slice(1);if(!['ana','kartlar','quiz','sozluk','ayarlar','seviye','yazma','dinleme','okuma','essay'].includes(h))h='ana';
+function route(){let h=location.hash.slice(1);if(!['ana','kartlar','quiz','sozluk','ayarlar','seviye','yazma','dinleme','okuma','essay','gramer'].includes(h))h='ana';
   if(W.length&&!S.o.placed&&!S.o.skipTest&&h!=='seviye'&&h!=='ayarlar'){location.hash='seviye';return}const prev=cur;cur=h;
   document.querySelectorAll('main>div').forEach(v=>v.classList.toggle('hide',v.id!=='v-'+h));
   document.querySelectorAll('#nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+h;a.classList.toggle('on',on);if(on){const n=a.parentNode;if(n.scrollWidth>n.clientWidth)n.scrollLeft=a.offsetLeft-n.clientWidth/2+a.offsetWidth/2}});

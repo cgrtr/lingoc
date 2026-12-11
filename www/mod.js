@@ -17,6 +17,7 @@ const pct=(a,b)=>b?Math.round(100*a/b):0;
 
 async function boot(){
   try{C=await (await fetch('content.json')).json()}catch(e){}
+  try{GR.T=(await (await fetch('grammar.json')).json()).topics||[]}catch(e){}
   try{if(window.claude?.use){const t=await claude.use('tts');if(t){TTS=t;t.onState(({state})=>{ttsState=state;const b=$('#l-play');if(b)b.textContent=state==='speaking'?'Duraklat':state==='paused'?'Devam et':'Dinle'})}}}catch(e){}
   try{const db=await claude.use?.('db');if(db){const snap=await db.collection('content').get();let ch=false;
     for(const d of snap.docs){const x=d.data();if(!x||!x.kind||!x.item)continue;const arr=GEN[x.kind];if(arr&&!arr.some(y=>y.id===x.item.id)){arr.push(x.item);ch=true}}
@@ -306,9 +307,9 @@ Topic: "${ES.topic.t}"
 Essay:
 """${txt.slice(0,6000)}"""
 Score it like an IELTS/Cambridge examiner but on a 0-100 scale relative to the target level, and estimate the CEFR level the writing actually shows.
-List every important error (grammar, vocabulary/word choice, spelling, punctuation), up to 15. For each, "wrong" must be copied EXACTLY from the essay (a short span), "fix" is the correction, "type" is one of grammar|vocabulary|spelling|punctuation|style, and "why" is a short explanation in Turkish.
+List every important error (grammar, vocabulary/word choice, spelling, punctuation), up to 15. For each, "wrong" must be copied EXACTLY from the essay (a short span), "fix" is the correction, "type" is one of grammar|vocabulary|spelling|punctuation|style, and "why" is a short explanation in Turkish. For grammar errors also set "topic" to the id of the best matching grammar lesson from this list (or "" if none fits): ${GR.T.map(t=>t.id+' = '+t.title).join('; ')}.
 Also give: an improved version of the whole essay at the target level (keep the learner's ideas), 3 strengths and 3 things to improve (in Turkish), and up to 6 useful higher-level words or phrases they could have used (English with Turkish meaning).
-Return JSON: {"score":0-100,"cefr":"A1-C2","sub":{"grammar":0-25,"vocabulary":0-25,"coherence":0-25,"task":0-25},"errors":[{"wrong":"","fix":"","type":"","why":""}],"strengths":["..."],"improve":["..."],"vocab":[{"en":"","tr":""}],"improved":"...","summary":"2-3 sentence overall feedback in Turkish"}`,{modelTier:'complex'});
+Return JSON: {"score":0-100,"cefr":"A1-C2","sub":{"grammar":0-25,"vocabulary":0-25,"coherence":0-25,"task":0-25},"errors":[{"wrong":"","fix":"","type":"","why":"","topic":""}],"strengths":["..."],"improve":["..."],"vocab":[{"en":"","tr":""}],"improved":"...","summary":"2-3 sentence overall feedback in Turkish"}`,{modelTier:'complex'});
       if(!v||typeof v.score!=='number')throw 0;ES.result=v;saveHist(v,mins);ES.phase='result';A.views.essay();scrollTo(0,0)}
     catch(er){e.target.disabled=false;$('#es-msg').textContent='Puanlama şu an yapılamadı. Yazın kayboldu değil; tekrar dene.'}}}
 function saveHist(result,mins){HIST.push({at:Date.now(),level:ES.level,topic:ES.topic,text:ES.text,result,mins});HIST=HIST.slice(-40);
@@ -318,6 +319,8 @@ function markErrors(text,errs){let html=esc(text);const used=[];
   (errs||[]).forEach((e,i)=>{if(!e.wrong)return;const w=esc(e.wrong);const k=html.indexOf(w);if(k<0)return;
     html=html.slice(0,k)+`<mark class="er t-${esc(e.type)}" data-e="${i}">${w}</mark>`+html.slice(k+w.length)});
   return html.replace(/\n/g,'<br>')}
+function grLink(e){const t=e&&e.topic&&GR.T.find(x=>x.id===e.topic);return t?`<br><button class="mini-add" data-gr="${esc(t.id)}">Gramer konusunu çalış: ${esc(t.title)} (${t.level})</button>`:''}
+function bindGr(root){root.querySelectorAll('[data-gr]').forEach(b=>b.onclick=()=>{GR.open=b.dataset.gr;GR.level=GR.T.find(x=>x.id===GR.open).level;location.hash='#gramer';scrollTo(0,0)})}
 function eResult(el){const v=ES.result;
   if(!v){el.innerHTML=`<h2 style="font-size:28px">Yazın kaydedildi</h2><p class="muted">Puanlama için yapay zeka anahtarı (Ayarlar) gerekli.</p><div class="reader">${esc(ES.text).replace(/\n/g,'<br>')}</div><button id="es-back">Yeni konu</button>`;$('#es-back').onclick=()=>{ES.phase='pick';A.views.essay()};return}
   const sub=v.sub||{};const SUBN={grammar:'Dil bilgisi',vocabulary:'Kelime',coherence:'Tutarlılık',task:'Konuya uygunluk'};
@@ -329,18 +332,48 @@ function eResult(el){const v=ES.result;
   <h3 style="font-size:22px">Yazın (hataların işaretli)</h3><p class="muted" style="font-size:14px">İşaretli kısma dokununca düzeltmesini görürsün.</p>
   <div class="reader" id="es-mark">${markErrors(ES.text,v.errors)}</div><div id="es-tip" class="fb" hidden></div>
   <h3 style="font-size:22px;margin-top:18px">Hatalar (${(v.errors||[]).length})</h3>
-  <ul class="errs">${(v.errors||[]).map(e=>`<li><span class="pill">${esc(TY[e.type]||e.type)}</span> <s>${esc(e.wrong)}</s> → <b>${esc(e.fix)}</b><br><span class="muted">${esc(e.why)}</span></li>`).join('')}</ul>
+  <ul class="errs">${(v.errors||[]).map(e=>`<li><span class="pill">${esc(TY[e.type]||e.type)}</span> <s>${esc(e.wrong)}</s> → <b>${esc(e.fix)}</b><br><span class="muted">${esc(e.why)}</span>${grLink(e)}</li>`).join('')}</ul>
   <div class="two"><div class="box"><b>Güçlü yönlerin</b><ul>${(v.strengths||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="box"><b>Geliştirmen gerekenler</b><ul>${(v.improve||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>
   ${(v.vocab||[]).length?`<div class="box"><b>Kullanabileceğin kelimeler</b><ul>${v.vocab.map(x=>{const r=A.IDX[String(x.en).toLowerCase()];return`<li><b>${esc(x.en)}</b>: ${esc(x.tr)} ${r&&!A.S.p[r[0]]?`<button class="mini-add" data-add="${esc(r[0])}">Kelimelerime ekle</button>`:''}</li>`}).join('')}</ul></div>`:''}
   <details class="box"><summary><b>Geliştirilmiş versiyon</b></summary><div class="reader">${esc(v.improved||'').replace(/\n/g,'<br>')}</div></details>`;
   $('#es-back').onclick=()=>{ES.phase='pick';A.views.essay()};
-  el.querySelectorAll('mark.er').forEach(m=>m.onclick=()=>{const e=v.errors[+m.dataset.e];const t=$('#es-tip');t.hidden=false;t.className='fb bad';t.innerHTML=`<s>${esc(e.wrong)}</s> → <b>${esc(e.fix)}</b><br>${esc(e.why)}`});
+  el.querySelectorAll('mark.er').forEach(m=>m.onclick=()=>{const e=v.errors[+m.dataset.e];const t=$('#es-tip');t.hidden=false;t.className='fb bad';t.innerHTML=`<s>${esc(e.wrong)}</s> → <b>${esc(e.fix)}</b><br>${esc(e.why)}${grLink(e)}`;bindGr(t)});
+  bindGr(el);
   el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{A.addNew(b.dataset.add);b.textContent='Eklendi';b.disabled=true})}
+
+// ---------- grammar
+const GR={T:[],level:null,open:null};
+const fmt=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+function grBody(paras){return paras.map(p=>{const L=p.split('\n');
+  if(L.every(l=>l.trim().startsWith('|'))){const rows=L.map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));
+    return`<div class="scroll"><table class="gtbl"><thead><tr>${rows[0].map(c=>`<th>${fmt(c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+  if(L.every(l=>l.trim().startsWith('• ')))return`<ul>${L.map(l=>`<li>${fmt(l.trim().slice(2))}</li>`).join('')}</ul>`;
+  return`<p>${L.map(fmt).join('<br>')}</p>`}).join('')}
+A.views.gramer=function(){const el=$('#m-gramer');if(!el)return;if(!GR.level)GR.level=A.placed;const r=res();
+  if(GR.open){const t=GR.T.find(x=>x.id===GR.open);if(t)return grTopic(el,t)}
+  const list=GR.T.filter(t=>t.level===GR.level);
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:32px">Gramer</h2><select id="gr-lv" aria-label="Seviye">${lvOptions(GR.level)}</select></div>
+  <p class="muted">Konular kolaydan zora sıralı. Her konuda kısa Türkçe anlatım, örnek cümleler ve 10 soruluk bir test var. 8 ve üstü doğru yaparsan konu tamamlanmış sayılır.</p>
+  <div class="items">${list.length?list.map((t,i)=>{const sc=r[t.id];return`<button class="item" data-id="${esc(t.id)}"><b>${i+1}. ${esc(t.title)}</b><span>${t.level} · 10 soru${sc!=null?` · ${sc}/10 ${sc>=8?'✓ tamamlandı':'· tekrar dene'}`:''}</span></button>`}).join(''):'<p class="muted">Bu seviyede konu yok.</p>'}</div>`;
+  $('#gr-lv').onchange=e=>{GR.level=e.target.value;A.views.gramer()};
+  el.querySelectorAll('.item').forEach(b=>b.onclick=()=>{GR.open=b.dataset.id;A.views.gramer();scrollTo(0,0)})};
+function grTopic(el,t){const qb=qBlock(t,'gr');const list=GR.T.filter(x=>x.level===t.level);const k=list.indexOf(t);const nx=list[k+1]||GR.T[GR.T.indexOf(t)+1];
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><button id="gr-back">← Konular</button><span class="pill">${t.level} · ${k+1}/${list.length}</span></div>
+  <h2 style="font-size:30px;margin-top:12px">${esc(t.title)}</h2>
+  <div class="reader gram">${grBody(t.body)}</div>
+  ${t.eg.length?`<div class="box"><b>Örnekler</b><ul class="geg">${t.eg.map(([en,tr])=>`<li><button class="mini-say" data-say="${esc(en)}" aria-label="Dinle">🔊</button> <b>${esc(en)}</b><br><span class="muted">${esc(tr)}</span></li>`).join('')}</ul></div>`:''}
+  <h3 style="font-size:22px;margin-top:22px">Test</h3><div id="gr-q">${qb.html}</div>
+  ${nx?`<div class="row" style="margin-top:16px"><button id="gr-next">Sonraki konu: ${esc(nx.title)} →</button></div>`:''}`;
+  qb.bind($('#gr-q'));
+  $('#gr-back').onclick=()=>{GR.open=null;A.views.gramer();scrollTo(0,0)};
+  if(nx)$('#gr-next').onclick=()=>{GR.open=nx.id;GR.level=nx.level;A.views.gramer();scrollTo(0,0)};
+  el.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{stopAudio();setTimeout(()=>playLines([{s:'N',t:b.dataset.say}],1),80)})}
+A.grammarTopics=()=>GR.T;
 
 // ---------- home tiles
 A.homeSkills=function(){const el=$('#skills');if(!el)return;const r=res();
   const done=k=>Object.keys(r).filter(id=>items(k).some(x=>x.id===id)).length;
-  el.innerHTML=[['okuma','Okuma',`${done('read')} metin okundu`],['dinleme','Dinleme',`${done('listen')} dinleme`],['yazma','Yazma','çeviri ve bulmaca'],['essay','Essay',`${HIST.length} yazı`]].map(([h,t,s])=>`<a href="#${h}">${t}<small>${esc(s)}</small></a>`).join('')};
+  el.innerHTML=[['gramer','Gramer',`${GR.T.filter(t=>(r[t.id]||0)>=8).length} / ${GR.T.length} konu`],['okuma','Okuma',`${done('read')} metin okundu`],['dinleme','Dinleme',`${done('listen')} dinleme`],['yazma','Yazma','çeviri ve bulmaca'],['essay','Essay',`${HIST.length} yazı`]].map(([h,t,s])=>`<a href="#${h}">${t}<small>${esc(s)}</small></a>`).join('')};
 
 window.APP_INIT=boot;
 if(A.W.length){boot()}
