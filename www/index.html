@@ -396,8 +396,9 @@ function renderCard(){
   $('#k-count').textContent=`${K.total-K.done} kelime kaldı`;
   const tag=`<span class="tag">${r[1]}${r[2]?' (tahmini)':''} · ${it.ph==='learn'?'Yeni kelime':STN[st]}</span><button class="say" id="k-say" aria-label="Sesli oku">${SPK}</button>`;
   const pic=picURL(r)?picTag(r):(DRAWING.has(r[0])?'<div class="picbox">Görsel çiziliyor…</div>':'');
-  const tools=`<div class="tools">${SAMPLE?`<button id="k-draw">${ART[r[0]]?'Yeniden çiz':picURL(r)?'Yapay zeka çizsin':'Görsel çiz'}</button>`:''}<button id="k-up">Kendi resmini ekle</button>${ART[r[0]]?'<button id="k-rm">Görseli kaldır</button>':''}</div>`;
-  if(it.ph==='learn'){
+  const tools=`<div class="tools">${SAMPLE?`<button id="k-draw">${ART[r[0]]?'Yeniden çiz':picURL(r)?'Yapay zeka çizsin':'Görsel çiz'}</button>`:''}${ART[r[0]]?'<button id="k-rm">Görseli kaldır</button>':''}</div>`;
+  if(it.ph==='learn'){it.ph='ask';it.fresh=true;it.type='mean'}
+  if(false){
     b.innerHTML=`<div class="card learn">${tag}${pic}<div class="w">${esc(r[0])}</div><div class="ipa">${esc(r[4])} ${r[3]?'· '+esc(r[3]):''}</div><div class="tr">${esc(r[5])}</div>${r[6].length?`<div class="alts">${r[6].map(esc).join('<br>')}</div>`:''}${r[8].length?`<div class="alts">Kalıplar: ${r[8].map(esc).join(', ')}</div>`:''}</div>
     ${exHTML(r)}<div class="grades" style="grid-template-columns:1fr"><button id="k-next" class="g4">Anladım, beni test et</button></div>${tools}`;
     $('#k-next').onclick=()=>{K.i++;renderCard()};if(S.o.auto)speak(r[0]);
@@ -425,13 +426,13 @@ function renderCard(){
 }
 function answer(i){if(K.ans!==null)return;const it=K.q[K.i],r=it.r,ok=i>=0&&it.os[i]===r;K.ans=ok;
   const fast=Date.now()-K.t0<4000,p=S.p[r[0]];
-  const g=!ok?1:(fast&&p&&p[3]>=2?4:3);const ivl=schedule(r[0],g);
+  const g=!ok?1:(fast&&p&&p[3]>=2?4:3);const ivl=(it.fresh&&!ok)?null:schedule(r[0],g);
   document.querySelectorAll('#k-opts button').forEach(x=>{const j=+x.dataset.i;x.disabled=true;if(j>=0&&it.os[j]===r)x.classList.add('right')});
   if(!ok&&i>=0)document.querySelector(`#k-opts button[data-i="${i}"]`).classList.add('wrong');
-  $('#k-fb').innerHTML=`<div class="fb ${ok?'okk':'bad'}"><b>${ok?'Doğru!':'Yanlış.'}</b> ${esc(r[0])} = ${esc(r[5])}<span class="muted"> · ${ok?'bir sonraki tekrar: '+ivlTxt(ivl):'birazdan tekrar soracağım'}</span></div>${exHTML(r)}<div class="grades" style="grid-template-columns:1fr"><button id="k-cont" class="g4">Devam (Enter)</button></div>`;
+  $('#k-fb').innerHTML=`<div class="fb ${ok?'okk':'bad'}"><b>${ok?'Doğru!':it.fresh?'Yeni kelime:':'Yanlış.'}</b> ${esc(r[0])} = ${esc(r[5])}<span class="muted"> · ${ok?'bir sonraki tekrar: '+ivlTxt(ivl):(it.fresh?'yeni kelime, ':'')+'birazdan tekrar soracağım'}</span>${it.fresh&&r[6].length?`<div class="muted">${r[6].map(esc).join(' · ')}</div>`:''}${it.fresh&&r[8].length?`<div class="muted">Kalıplar: ${r[8].map(esc).join(', ')}</div>`:''}</div>${exHTML(r)}<div class="grades" style="grid-template-columns:1fr"><button id="k-cont" class="g4">Devam (Enter)</button></div>`;
   $('#k-fb').querySelectorAll('[data-sayex]').forEach(x=>x.onclick=()=>speak(x.dataset.sayex));
   $('#k-cont').onclick=nextCard;$('#k-cont').focus();speak(r[0]);
-  if(!ok){it.type=null;it.os=null;K.q.splice(Math.min(K.i+4,K.q.length),0,{r,ph:'ask'})}else K.done++}
+  if(!ok){it.type=null;it.os=null;it.fresh=false;K.q.splice(Math.min(K.i+4,K.q.length),0,{r,ph:'ask'})}else K.done++}
 function nextCard(){K.i++;K.ans=null;renderCard()}
 document.addEventListener('keydown',e=>{if(cur!=='kartlar'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   const it=K.q[K.i];if(!it)return;
