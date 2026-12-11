@@ -249,7 +249,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding
 </div></section></div>
 
 <div id="v-ayarlar" class="hide"><section class="band"><div class="wrap panel">
-<h2 style="font-size:32px">Ayarlar</h2>
+<h2 style="font-size:32px">Ayarlar</h2><p class="muted" style="font-size:14px">Sürüm 12.12 (Gramer) · <a href="#ayarlar" id="o-refresh">Uygulamayı yenile</a></p>
 <div class="box">
 <label for="o-new"><b>Günlük yeni kelime</b></label>
 <div class="row" style="margin-top:8px"><input id="o-new" type="number" min="0" max="200" step="5" style="width:120px"><span class="muted">Önerilen: 10–30</span></div>
@@ -553,6 +553,7 @@ function route(){let h=location.hash.slice(1);if(!['ana','kartlar','quiz','sozlu
   if(h==='sozluk'){if(!D.rows.length&&!$('#d-q').value)filterDict();else renderDict()}if(h==='ayarlar')renderSet();if(h==='seviye'&&(prev!=='seviye'||!T.q.length))startTest();
   if(window.APP&&APP.views[h])APP.views[h](prev!==h)}
 addEventListener('hashchange',route);
+document.addEventListener('click',e=>{if(e.target.id==='o-refresh'){e.preventDefault();Promise.resolve(window.caches&&caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x))))).catch(()=>{}).then(()=>location.reload())}});
 
 // ---------- sync (db, per user, optional)
 let DB=null,UID=null,syncT=null,dirty=new Set(),lastSent={};
