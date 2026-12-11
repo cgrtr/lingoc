@@ -88,6 +88,14 @@ function lemma(t){const w=A.fold?t.toLowerCase().replace(/[’']s$/,'').replace(
   if(w.endsWith('er'))c.push(w.slice(0,-2),w.slice(0,-1));if(w.endsWith('est'))c.push(w.slice(0,-3),w.slice(0,-2));
   if(w.endsWith('ily'))c.push(w.slice(0,-3)+'y');if(w.endsWith('ly'))c.push(w.slice(0,-2));
   for(const x of c)if(I[x])return I[x];return null}
+const KW_STOP=new Set('the and but for you your our their they she him her his its are was were has have had been not with this that these those from what when where which who why how will would can could should there here than then them very also just some many much more most all any one two'.split(' '));
+function keyWords(text,level,max=12){const LVS=['A1','A2','B1','B2','C1','C2'];const li=LVS.indexOf(level);const min=li;const seen=new Set();const out=[];
+  for(const t of text.split(/\s+/)){const r=lemma(t);if(!r||seen.has(r[0]))continue;seen.add(r[0]);const wl=LVS.indexOf(r[1]);
+    if(wl<min||r[0].length<3||KW_STOP.has(r[0].toLowerCase())||!r[5])continue;out.push(r)}
+  out.sort((a,b)=>LVS.indexOf(b[1])-LVS.indexOf(a[1]));return out.slice(0,max)}
+function kwBox(text,level,title,open){const k=keyWords(text,level);if(!k.length)return'';
+  return`<details class="box kw"${open?' open':''}><summary><b>${title}</b> <span class="muted">(${k.length})</span></summary><ul class="kwl">${k.map(r=>`<li><button class="mini-say" data-kws="${esc(r[0])}" aria-label="Dinle">🔊</button><div><b>${esc(r[0])}</b> <span class="muted" style="font-size:14px">${esc(r[3]||'')} · ${r[1]}</span><br>${esc(r[5])}</div><button class="mini-add" data-kwa="${esc(r[0])}" aria-label="Kartlara ekle">+ Ekle</button></li>`).join('')}</ul></details>`}
+function bindKw(root){root.querySelectorAll('[data-kws]').forEach(b=>b.onclick=()=>A.speak(b.dataset.kws));root.querySelectorAll('[data-kwa]').forEach(b=>b.onclick=()=>{A.addNew(b.dataset.kwa);b.textContent='Eklendi';b.disabled=true})}
 function tokenHTML(text){return text.split(/\n\s*\n/).map(p=>`<p>${p.split(/(\s+)/).map(t=>/\S/.test(t)?`<span class="tok">${esc(t)}</span>`:t).join('')}</p>`).join('')}
 function bindLookup(root){let tm=null,start=null,moved=false;
   const show=(el)=>{const raw=el.textContent;const r=lemma(raw);const pop=$('#pop');const rect=el.getBoundingClientRect();
@@ -122,8 +130,9 @@ A.views.okuma=function(fresh){const el=$('#m-okuma');if(!RD.level)RD.level=A.pla
     try{const it=await gen('read',RD.level,$('#rd-topic').value.trim());RD.open=it.id;A.views.okuma()}catch(er){$('#rd-msg').textContent='Metin oluşturulamadı, biraz sonra tekrar dene.';e.target.disabled=false}}};
 function readItem(el,it){const qb=qBlock(it,'rd');
   el.innerHTML=`<button id="rd-back" class="back">← Tüm metinler</button><h2 style="font-size:32px;margin-top:10px">${esc(it.title)}</h2><p class="muted">${it.level} · ${it.text.split(/\s+/).length} kelime · kelimeye basılı tut, anlamını gör</p>
-  <div class="reader" id="rd-text">${tokenHTML(it.text)}</div><div class="row"><button id="rd-listen">Metni dinle</button></div><h3 style="font-size:24px;margin-top:24px">Sorular</h3><div id="rd-q">${qb.html}</div>`;
+  <div class="reader" id="rd-text">${tokenHTML(it.text)}</div><div class="row"><button id="rd-listen">Metni dinle</button></div>${kwBox(it.text,it.level,"Anahtar kelimeler: metni okuduktan sonra gözden geçir",false)}<h3 style="font-size:24px;margin-top:24px">Sorular</h3><div id="rd-q">${qb.html}</div>`;
   $('#rd-back').onclick=()=>{RD.open=null;$('#pop').hidden=true;A.views.okuma()};
+  bindKw(el);
   $('#rd-listen').onclick=()=>playLines([{s:'N',t:it.text}],1);
   bindLookup($('#rd-text'));qb.bind($('#rd-q'))}
 
@@ -154,9 +163,10 @@ function listenItem(el,it){const qb=qBlock(it,'ls',()=>{$('#ls-tr').hidden=false
   <div class="player"><div class="wave" aria-hidden="true">${Array.from({length:28},(_,i)=>`<i style="height:${20+Math.round(60*Math.abs(Math.sin(i*1.7)))}%"></i>`).join('')}</div>
   <div class="row"><button id="l-play" class="g4">Dinle</button><button id="l-stop">Baştan</button><label class="muted" for="l-rate">Hız</label><select id="l-rate">${[0.8,0.9,1,1.1,1.2].map(v=>`<option value="${v}"${v===LS.rate?' selected':''}>${v}x</option>`).join('')}</select><span class="muted">${it.level} · ~${it.sec} sn${two?' · iki konuşmacı':''}</span></div>
   ${TTS?'':'<p class="muted" style="margin:8px 0 0;font-size:14px">Ses tarayıcının kendi sesiyle çalınıyor.</p>'}</div>
-  <h3 style="font-size:24px;margin-top:20px">Sorular</h3><div id="ls-q">${qb.html}</div>
+  ${kwBox(it.lines.map(l=>l.t).join(" "),it.level,"Dinlemeden önce: anahtar kelimeler",false)}<h3 style="font-size:24px;margin-top:20px">Sorular</h3><div id="ls-q">${qb.html}</div>
   <div class="row" style="margin-top:16px"><button id="ls-show">Metni göster</button></div>
   <div id="ls-tr" class="reader" hidden>${it.lines.map(l=>`<p>${two?`<b>${l.s==='N'?'':l.s}:</b> `:''}${tokenHTML(l.t).replace(/^<p>|<\/p>$/g,'')}</p>`).join('')}</div>`;
+  bindKw(el);
   $('#ls-back').onclick=()=>{stopAudio();LS.open=null;A.views.dinleme()};
   $('#l-play').onclick=()=>playLines(it.lines,LS.rate);
   $('#l-stop').onclick=()=>{stopAudio();setTimeout(()=>playLines(it.lines,LS.rate),150)};
