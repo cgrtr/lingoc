@@ -1,0 +1,31 @@
+name: Android APK
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install
+      - run: npx cap add android
+      - run: npx cap sync android
+      - name: APK derle
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Dillapp.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Dillapp-apk, path: Dillapp.apk }
+      - name: Sürüm yayınla
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Dillapp (son sürüm)
+          body: "Android telefona kurmak için Dillapp.apk dosyasını indir."
+          files: Dillapp.apk
+          make_latest: true

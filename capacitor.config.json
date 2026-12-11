@@ -1,0 +1,6 @@
+{
+  "appId": "com.dillapp.app",
+  "appName": "Dillapp",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}
