@@ -19,6 +19,7 @@ async function boot(){
   try{C=await (await fetch('content.json')).json()}catch(e){}
   try{GR.T=(await (await fetch('grammar.json')).json()).topics||[]}catch(e){}
   try{YD.T=(await (await fetch('yds.json')).json()).topics||[]}catch(e){}
+  try{GUIDE=(await (await fetch('guide.json')).json()).topics||[]}catch(e){}
   try{if(window.claude?.use){const t=await claude.use('tts');if(t){TTS=t;t.onState(({state})=>{ttsState=state;const b=$('#l-play');if(b)b.textContent=state==='speaking'?'Duraklat':state==='paused'?'Devam et':'Dinle'})}}}catch(e){}
   try{const db=await claude.use?.('db');if(db){const snap=await db.collection('content').get();let ch=false;
     for(const d of snap.docs){const x=d.data();if(!x||!x.kind||!x.item)continue;const arr=GEN[x.kind];if(arr&&!arr.some(y=>y.id===x.item.id)){arr.push(x.item);ch=true}}
@@ -190,7 +191,7 @@ function sentencePool(){const lv=WR.level,k=LV.indexOf(lv);
   const fromC=(C.trans||[]).filter(x=>x.lv===lv);return[...fromC,...fromEx]}
 function wTrans(b){const pool=sentencePool();if(!pool.length){b.innerHTML='<p class="muted">Bu seviyede çeviri cümlesi yok. Kelime kartları çalıştıkça örnek cümleler buraya eklenecek.</p>';return}
   const x=WR.cur||(WR.cur=A.shuffle(pool.slice())[0]);
-  b.innerHTML=`<p class="muted">Türkçe cümleyi İngilizceye çevir. Birden fazla doğru çeviri olabilir${A.SAMPLE?'; yapay zeka cevabını kontrol edip hatalarını açıklayacak':''}.</p>
+  b.innerHTML=`${guideBox('h-ceviri','Çeviri teknikleri: Türkçeden İngilizceye nasıl çevrilir?')}<p class="muted">Türkçe cümleyi İngilizceye çevir. Birden fazla doğru çeviri olabilir${A.SAMPLE?'; yapay zeka cevabını kontrol edip hatalarını açıklayacak':''}.</p>
   <div class="card" style="cursor:default;min-height:160px"><span class="tag">${x.lv}</span><div class="tr" style="color:#fff;font-size:24px">${esc(x.tr)}</div></div>
   <form id="wt-f" class="write" style="margin-top:12px"><textarea id="wt-in" rows="3" placeholder="İngilizce çevirini yaz" aria-label="Çeviri"></textarea>
   <div class="row" style="margin-top:10px"><button class="g4" type="submit">Kontrol et</button><button type="button" id="wt-skip">Başka cümle</button></div></form><div id="wt-res"></div>`;
@@ -278,6 +279,8 @@ function wOrder(b){if(!WR.cur){const pool=sentencePool().filter(x=>x.en.split(' 
 
 // ---------- ESSAY
 const TARGET={A1:50,A2:80,B1:120,B2:180,C1:250,C2:300};
+let GUIDE=[];
+function guideBox(id,title,open){const g=GUIDE.find(x=>x.id===id);return g?`<details class="box guide"${open?' open':''}><summary><b>${esc(title||g.title)}</b></summary><div class="reader gram">${grBody(g.body)}</div></details>`:''}
 let ES={level:null,phase:'pick',topic:null,t0:0,timer:null,text:'',result:null};
 let HIST=[];try{HIST=JSON.parse(localStorage.getItem('dillapp.essays')||'[]')}catch(e){}
 A.views.essay=function(){const el=$('#m-essay');if(!ES.level)ES.level=A.placed;clearInterval(ES.timer);
@@ -285,7 +288,7 @@ A.views.essay=function(){const el=$('#m-essay');if(!ES.level)ES.level=A.placed;c
   const topics=(C.essay||{})[ES.level]||[];
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:32px">Essay</h2><select id="es-lv" aria-label="Seviye">${lvOptions(ES.level)}</select></div>
   <p class="muted">Bir konu seç. 30 saniye düşüneceksin, sonra en az ${TARGET[ES.level]} kelimelik bir yazı yazacaksın. ${A.SAMPLE?'Yapay zeka yazını puanlayıp dil bilgisi ve kelime hatalarını gösterecek.':'Puanlama için yapay zeka anahtarı (Ayarlar) gerekiyor.'}</p>
-  <div class="items">${topics.map((t,i)=>`<button class="item" data-i="${i}"><b>${esc(t.t)}</b><span>${esc(t.tr)}</span></button>`).join('')}</div>
+  ${guideBox('h-essay-'+ES.level,'Nasıl yazılır? '+ES.level+' yazma rehberi: plan, yapılar, bağlayıcılar, puanlama ölçütleri')}  <div class="items">${topics.map((t,i)=>`<button class="item" data-i="${i}"><b>${esc(t.t)}</b><span>${esc(t.tr)}</span></button>`).join('')}</div>
   <div class="row" style="margin-top:12px">${A.SAMPLE?'<button id="es-gen">Yapay zeka yeni bir konu versin</button>':''}</div><p class="res" id="es-msg"></p>
   ${HIST.length?`<h3 style="font-size:22px;margin-top:24px">Önceki yazıların</h3><div class="items">${HIST.slice(-8).reverse().map((h,i)=>`<button class="item" data-h="${HIST.length-1-i}"><b>${esc(h.topic.t)}</b><span>${h.level} · ${h.result?h.result.score+'/100':'puanlanmadı'} · ${new Date(h.at).toLocaleDateString('tr-TR')}</span></button>`).join('')}</div>`:''}`;
   $('#es-lv').onchange=e=>{ES.level=e.target.value;A.views.essay()};
@@ -297,7 +300,7 @@ A.views.essay=function(){const el=$('#m-essay');if(!ES.level)ES.level=A.placed;c
 function startEssay(t){Object.assign(ES,{phase:'think',topic:t,t0:Date.now(),text:'',result:null});A.views.essay()}
 function eThink(el){const left=()=>Math.max(0,30-Math.floor((Date.now()-ES.t0)/1000));
   el.innerHTML=`<h2 style="font-size:28px">Düşünme süresi</h2><div class="card" style="cursor:default"><span class="tag">${ES.level}</span><div class="tr" style="color:#fff;font-size:26px">${esc(ES.topic.t)}</div><div class="alts">${esc(ES.topic.tr)}</div>${ES.topic.h?`<div class="alts">İpucu: ${esc(ES.topic.h)}</div>`:''}<div class="big" id="es-cd" style="font-size:64px;color:var(--sun)">${left()}</div></div>
-  <p class="muted">Ana fikrini, 2-3 destekleyici noktanı ve kullanmak istediğin kelimeleri düşün.</p><div class="row"><button class="g4" id="es-now">Hazırım, yazmaya başla</button><button id="es-cancel">Vazgeç</button></div>`;
+  <p class="muted">Ana fikrini, 2-3 destekleyici noktanı ve kullanmak istediğin kelimeleri düşün.</p>${guideBox('h-essay-'+ES.level,ES.level+' rehberini aç (plan ve faydalı ifadeler)')}<div class="row"><button class="g4" id="es-now">Hazırım, yazmaya başla</button><button id="es-cancel">Vazgeç</button></div>`;
   ES.timer=setInterval(()=>{const l=left();const c=$('#es-cd');if(c)c.textContent=l;if(l<=0){clearInterval(ES.timer);ES.phase='write';ES.t0=Date.now();A.views.essay()}},250);
   $('#es-now').onclick=()=>{ES.phase='write';ES.t0=Date.now();A.views.essay()};$('#es-cancel').onclick=()=>{ES.phase='pick';A.views.essay()}}
 function wc(t){return(t.trim().match(/\S+/g)||[]).length}
@@ -323,6 +326,7 @@ Also give: an improved version of the whole essay at the target level (keep the 
 Return JSON: {"score":0-100,"cefr":"A1-C2","sub":{"grammar":0-25,"vocabulary":0-25,"coherence":0-25,"task":0-25},"errors":[{"wrong":"","fix":"","type":"","why":"","topic":""}],"strengths":["..."],"improve":["..."],"vocab":[{"en":"","tr":""}],"improved":"...","summary":"2-3 sentence overall feedback in Turkish"}`,{modelTier:'complex'});
       if(!v||typeof v.score!=='number')throw 0;ES.result=v;saveHist(v,mins);ES.phase='result';A.views.essay();scrollTo(0,0)}
     catch(er){e.target.disabled=false;$('#es-msg').textContent='Puanlama şu an yapılamadı. Yazın kayboldu değil; tekrar dene.'}}}
+function modelHTML(m){return`<div class="reader">${esc(m.essay).replace(/\n/g,'<br>')}</div>${(m.notes||[]).length?`<ul class="gul">${m.notes.map(n=>`<li><b>${esc(n.en)}</b>: ${esc(n.tr)}</li>`).join('')}</ul>`:''}`}
 function saveHist(result,mins){HIST.push({at:Date.now(),level:ES.level,topic:ES.topic,text:ES.text,result,mins});HIST=HIST.slice(-40);
   try{localStorage.setItem('dillapp.essays',JSON.stringify(HIST))}catch(e){}
   try{if(A.DB&&A.UID)A.DB.doc(`data/users/${A.UID}/essays`).set({list:HIST})}catch(e){}}
@@ -346,7 +350,12 @@ function eResult(el){const v=ES.result;
   <ul class="errs">${(v.errors||[]).map(e=>`<li><span class="pill">${esc(TY[e.type]||e.type)}</span> <s>${esc(e.wrong)}</s> → <b>${esc(e.fix)}</b><br><span class="muted">${esc(e.why)}</span>${grLink(e)}</li>`).join('')}</ul>
   <div class="two"><div class="box"><b>Güçlü yönlerin</b><ul>${(v.strengths||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="box"><b>Geliştirmen gerekenler</b><ul>${(v.improve||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>
   ${(v.vocab||[]).length?`<div class="box"><b>Kullanabileceğin kelimeler</b><ul>${v.vocab.map(x=>{const r=A.IDX[String(x.en).toLowerCase()];return`<li><b>${esc(x.en)}</b>: ${esc(x.tr)} ${r&&!A.S.p[r[0]]?`<button class="mini-add" data-add="${esc(r[0])}">Kelimelerime ekle</button>`:''}</li>`}).join('')}</ul></div>`:''}
-  <details class="box"><summary><b>Geliştirilmiş versiyon</b></summary><div class="reader">${esc(v.improved||'').replace(/\n/g,'<br>')}</div></details>`;
+  <details class="box"><summary><b>Geliştirilmiş versiyon</b></summary><div class="reader">${esc(v.improved||'').replace(/\n/g,'<br>')}</div></details>
+  ${A.SAMPLE?`<div class="box"><b>Örnek tam puanlık cevap</b><p class="muted" style="margin:4px 0 10px">Aynı konuda ${ES.level} düzeyinde örnek bir essay ve içindeki güçlü yapıların Türkçe açıklaması.</p><div id="es-model">${ES.topic.model?modelHTML(ES.topic.model):'<button id="es-model-btn">Örnek cevabı göster</button>'}</div></div>`:''}`;
+  if($('#es-model-btn'))$('#es-model-btn').onclick=async e=>{e.target.disabled=true;e.target.textContent='Hazırlanıyor…';
+    try{const m=await A.SAMPLE.json(`Write a model answer for this essay task for a learner at CEFR ${ES.level}: "${ES.topic.t}". Length about ${TARGET[ES.level]} words, clear paragraphs (separate with blank lines), natural and exactly at ${ES.level} level (not higher). Then list 5-7 useful phrases or structures from your essay with a short Turkish explanation of why they are good. Return JSON {"essay":"...","notes":[{"en":"phrase from the essay","tr":"Türkçe açıklama"}]}`,{modelTier:'complex'});
+      if(!m||!m.essay)throw 0;ES.topic.model=m;try{const h=HIST.find(x=>x.text===ES.text);if(h){h.topic.model=m;localStorage.setItem('dillapp.essays',JSON.stringify(HIST))}}catch(er){}
+      $('#es-model').innerHTML=modelHTML(m)}catch(er){e.target.disabled=false;e.target.textContent='Tekrar dene'}};
   $('#es-back').onclick=()=>{ES.phase='pick';A.views.essay()};
   el.querySelectorAll('mark.er').forEach(m=>m.onclick=()=>{const e=v.errors[+m.dataset.e];const t=$('#es-tip');t.hidden=false;t.className='fb bad';t.innerHTML=`<s>${esc(e.wrong)}</s> → <b>${esc(e.fix)}</b><br>${esc(e.why)}${grLink(e)}`;bindGr(t)});
   bindGr(el);
