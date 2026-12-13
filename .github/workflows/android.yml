@@ -20,6 +20,10 @@ jobs:
       - run: npx cap sync android
       - name: Bildirim simgesi
         run: mkdir -p android/app/src/main/res/drawable && cp android-res/ic_stat_lingoc.xml android/app/src/main/res/drawable/
+      - name: Sabit imza anahtarı
+        env: { LINGOC_KEY: "${{ secrets.LINGOC_KEY }}" }
+        run: |
+          if [ -n "$LINGOC_KEY" ]; then pip install -q pycryptodome cryptography && python3 android-res/key.py ~/.android/debug.keystore; else echo "LINGOC_KEY yok: geçici anahtar kullanılacak"; fi
       - name: APK derle
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
