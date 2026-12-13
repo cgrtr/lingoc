@@ -2,13 +2,18 @@
   "name": "lingoc",
   "version": "1.0.0",
   "private": true,
-  "description": "Lingoc: İngilizce öğrenme uygulaması (web + Android)",
-  "scripts": { "serve": "npx http-server www -p 8080" },
+  "description": "Lingoc: \u0130ngilizce \u00f6\u011frenme uygulamas\u0131 (web + Android)",
+  "scripts": {
+    "serve": "npx http-server www -p 8080"
+  },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
-    "@capacitor-community/text-to-speech": "^8.0.2"
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/local-notifications": "^9.0.0"
   },
-  "devDependencies": { "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^9.2.0" }
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
 }

@@ -250,7 +250,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding
 </div></section></div>
 
 <div id="v-ayarlar" class="hide"><section class="band"><div class="wrap panel">
-<h2 style="font-size:32px">Ayarlar</h2><p class="muted" style="font-size:14px">Sürüm 12.12c (300 okuma + 300 dinleme) · <a href="#ayarlar" id="o-refresh">Uygulamayı yenile</a></p>
+<h2 style="font-size:32px">Ayarlar</h2><p class="muted" style="font-size:14px">Sürüm 12.13 (bildirimler) · <a href="#ayarlar" id="o-refresh">Uygulamayı yenile</a></p>
 <div class="box">
 <label for="o-new"><b>Günlük yeni kelime</b></label>
 <div class="row" style="margin-top:8px"><input id="o-new" type="number" min="0" max="200" step="5" style="width:120px"><span class="muted">Önerilen: 10–30</span></div>
@@ -299,7 +299,10 @@ const KEY='dillapp.v1';
 let S={p:{},o:{newPer:20,dir:'en',order:'pic',auto:false,lv:['A1','A2','B1'],src:[]},log:{},streak:0,last:0,t:0};
 try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.p){S={...S,...x,o:{...S.o,...x.o}}}}catch(e){}
 if(!S.o.v2){S.o.order='pic';S.o.v2=1}
+if(!S.miss)S.miss=Object.keys(S.p).filter(w=>S.p[w]&&S.p[w][4]>0).sort((x,y)=>(S.p[x][5]||0)-(S.p[y][5]||0));
 // p[word]=[due,ivl,ease,reps,lapses,t]
+// miss: words answered wrong or 'Bilmiyorum', in first-miss order (used by reminder notifications)
+const missAdd=w=>{if(!S.miss)S.miss=[];if(!S.miss.includes(w)){S.miss.push(w);save()}try{window.onMiss&&window.onMiss()}catch(e){}};
 const save=()=>{S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};queueSync()};
 
 const stOf=w=>{const r=S.p[w];if(!r)return'new';if(r[1]>=21)return'mst';if(r[3]<2||r[1]<3)return'lrn';return'rev'};
@@ -428,7 +431,7 @@ function renderCard(){
 }
 function answer(i){if(K.ans!==null)return;const it=K.q[K.i],r=it.r,ok=i>=0&&it.os[i]===r;K.ans=ok;
   const fast=Date.now()-K.t0<4000,p=S.p[r[0]];
-  const g=!ok?1:(fast&&p&&p[3]>=2?4:3);const ivl=(it.fresh&&!ok)?null:schedule(r[0],g);
+  const g=!ok?1:(fast&&p&&p[3]>=2?4:3);const ivl=(it.fresh&&!ok)?null:schedule(r[0],g);if(!ok)missAdd(r[0]);
   document.querySelectorAll('#k-opts button').forEach(x=>{const j=+x.dataset.i;x.disabled=true;if(j>=0&&it.os[j]===r)x.classList.add('right')});
   if(!ok&&i>=0)document.querySelector(`#k-opts button[data-i="${i}"]`).classList.add('wrong');
   $('#k-fb').innerHTML=`<div class="fb ${ok?'okk':'bad'}"><b>${ok?'Doğru!':it.fresh?'Yeni kelime:':'Yanlış.'}</b> ${esc(r[0])} = ${esc(r[5])}<span class="muted"> · ${ok?'bir sonraki tekrar: '+ivlTxt(ivl):(it.fresh?'yeni kelime, ':'')+'birazdan tekrar soracağım'}</span>${it.fresh&&r[6].length?`<div class="muted">${r[6].map(esc).join(' · ')}</div>`:''}${it.fresh&&r[8].length?`<div class="muted">Kalıplar: ${r[8].map(esc).join(', ')}</div>`:''}</div>${exHTML(r)}<div class="grades" style="grid-template-columns:1fr"><button id="k-cont" class="g4">Devam (Enter)</button></div>`;
@@ -470,7 +473,7 @@ function renderQuiz(){const b=$('#q-body'),mode=$('#q-mode').value;
   b.querySelectorAll('.opts button').forEach(x=>x.onclick=()=>{if(Q.ans){next();return}Q.ans=true;const o=opts[+x.dataset.i],ok=o===r;
     if(ok)Q.ok++;mark(r,ok);b.querySelectorAll('.opts button').forEach(y=>{if(opts[+y.dataset.i]===r)y.classList.add('right')});if(!ok)x.classList.add('wrong');
     $('#q-res').innerHTML=(ok?'<span style="color:var(--ok)">Doğru!</span>':'<span style="color:var(--red)">Yanlış.</span>')+` <b>${esc(r[0])}</b>: ${esc(r[5])} <span class="muted">(devam için bir seçeneğe dokun ya da Enter)</span>`})}
-function mark(r,ok){const p=S.p[r[0]];if(!ok)schedule(r[0],1);else if(!p){/* quizde bilinen yeni kelime */schedule(r[0],3)}}
+function mark(r,ok){const p=S.p[r[0]];if(!ok){schedule(r[0],1);missAdd(r[0])}else if(!p){/* quizde bilinen yeni kelime */schedule(r[0],3)}}
 function next(){Q.i++;Q.ans=false;renderQuiz()}
 document.addEventListener('keydown',e=>{if(cur!=='quiz')return;const m=$('#q-mode').value;
   if(m!=='write'&&'1234'.includes(e.key)&&e.key&&!Q.ans){const x=document.querySelector(`.opts button[data-i="${+e.key-1}"]`);if(x)x.click()}
@@ -629,5 +632,6 @@ window.APP={views:{},homeSkills(){},get W(){return W},get IDX(){return IDX},get 
 </script>
 <div id="pop" hidden></div>
 <script src="mod.js"></script>
+<script src="notif.js"></script>
 </body>
 </html>

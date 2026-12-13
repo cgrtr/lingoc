@@ -179,6 +179,7 @@ function listenItem(el,it){const qb=qBlock(it,'ls',()=>{$('#ls-tr').hidden=false
 let WR={tab:'ceviri',level:null,cur:null};
 const norm=s=>s.toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim();
 function studied(){const S=A.S,I=A.IDX;return Object.keys(S.p).map(w=>I[w]).filter(Boolean)}
+A.openWrite=t=>{WR.tab=t};
 A.views.yazma=function(){const el=$('#m-yazma');if(!WR.level)WR.level=A.placed;
   const tabs=[['ceviri','Türkçeden İngilizceye'],['bulmaca','Kelime avı'],['harf','Harf bulmacası'],['cumle','Cümle kur']];
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="font-size:32px">Yazma</h2><select id="wr-lv" aria-label="Seviye">${lvOptions(WR.level)}</select></div>

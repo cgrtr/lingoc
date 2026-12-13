@@ -2,7 +2,7 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths: ['capacitor.config.json', 'package.json', 'assets/**', '.github/workflows/android.yml']
+    paths: ['capacitor.config.json', 'package.json', 'assets/**', 'android-res/**', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
@@ -18,6 +18,8 @@ jobs:
       - run: npx cap add android
       - run: npx capacitor-assets generate --android --iconBackgroundColor "#2340d9" --splashBackgroundColor "#2340d9"
       - run: npx cap sync android
+      - name: Bildirim simgesi
+        run: mkdir -p android/app/src/main/res/drawable && cp android-res/ic_stat_lingoc.xml android/app/src/main/res/drawable/
       - name: APK derle
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon

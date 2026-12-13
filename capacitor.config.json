@@ -8,5 +8,11 @@
   "server": {
     "url": "https://cgrtr.github.io/lingoc/",
     "errorPath": "offline.html"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_lingoc",
+      "iconColor": "#2340d9"
+    }
   }
 }
