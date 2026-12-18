@@ -73,6 +73,7 @@ section.band{padding-block:clamp(24px,4vw,48px)}
 .card{border-radius:24px;background:var(--blue);color:#fff;min-height:320px;padding:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;position:relative;cursor:pointer;user-select:none}
 .card .w{font:700 clamp(36px,7vw,56px)/1.05 Rubik,sans-serif;overflow-wrap:anywhere}
 .card .ipa{color:#cfd6ff}
+.card.kq{min-height:170px;cursor:default}
 .card .tr{font-size:22px;font-weight:600;color:var(--sun);max-width:36ch}
 .card .alts{font-size:15px;color:#dfe4ff;max-width:52ch}
 .card .tag{position:absolute;top:14px;left:16px;font-size:13px;background:rgba(255,255,255,.16);padding:4px 10px;border-radius:999px}
@@ -98,6 +99,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
 td .en{font-weight:700;font-size:17px}
 .pill{display:inline-block;font-size:13px;font-weight:700;border-radius:8px;padding:1px 7px;background:var(--soft)}
 .pill.est{opacity:.7}
+.pill.miss{background:#ffe1e1;color:#b3261e}
 .st{font-size:13px;font-weight:600}
 .st.new{color:var(--mute)}.st.lrn{color:var(--warn)}.st.rev{color:var(--blue2)}.st.mst{color:var(--ok)}
 .pager{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:16px}
@@ -240,7 +242,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding
 <h2 style="font-size:32px">Sözlük</h2>
 <div class="row" style="margin-top:14px">
 <input id="d-q" type="search" placeholder="Kelime ya da Türkçe anlam ara" style="flex:1 1 260px" aria-label="Ara">
-<select id="d-st" aria-label="Durum"><option value="">Tüm durumlar</option><option value="new">Yeni</option><option value="lrn">Öğreniliyor</option><option value="rev">Tekrarda</option><option value="mst">Öğrenildi</option></select>
+<select id="d-st" aria-label="Durum"><option value="">Tüm durumlar</option><option value="miss">Bilmediklerim</option><option value="new">Yeni</option><option value="lrn">Öğreniliyor</option><option value="rev">Tekrarda</option><option value="mst">Öğrenildi</option></select>
 <select id="d-lv" aria-label="Seviye"><option value="">Tüm seviyeler</option></select>
 <select id="d-src" aria-label="Liste"><option value="">Tüm listeler</option></select>
 </div>
@@ -250,7 +252,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding
 </div></section></div>
 
 <div id="v-ayarlar" class="hide"><section class="band"><div class="wrap panel">
-<h2 style="font-size:32px">Ayarlar</h2><p class="muted" style="font-size:14px">Sürüm 12.13 (bildirimler) · <a href="#ayarlar" id="o-refresh">Uygulamayı yenile</a></p>
+<h2 style="font-size:32px">Ayarlar</h2><p class="muted" style="font-size:14px">Sürüm 12.18 (yeni kelime kartı) · <a href="#ayarlar" id="o-refresh">Uygulamayı yenile</a></p>
 <div class="box">
 <label for="o-new"><b>Günlük yeni kelime</b></label>
 <div class="row" style="margin-top:8px"><input id="o-new" type="number" min="0" max="200" step="5" style="width:120px"><span class="muted">Önerilen: 10–30</span></div>
@@ -376,7 +378,7 @@ Return a JSON array: [{"w":"word","en":"sentence","tr":"Turkish translation"}] w
     for(const x of arr){if(x&&typeof x.w==='string'&&typeof x.en==='string'&&IDX[x.w]){EX[x.w]={en:String(x.en).slice(0,300),tr:String(x.tr||'').slice(0,300)};
       try{if(DB)DB.doc('ex/'+artId(x.w)).set({w:x.w,...EX[x.w]})}catch(e){}}}
     saveEXl()}catch(e){if(e&&e.code==='not_granted')SAMPLE=null}
-  finally{exBusy=false;if(cur==='kartlar')renderCard()}}
+  finally{exBusy=false}}
 function formRe(w){const b=w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const stem=w.endsWith('e')?w.slice(0,-1).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'):b;
   return new RegExp(`\\b(${b}(s|es|d|ed|ing|er|est|ly)?|${stem}(ed|ing|er|est)|${b}${b.slice(-1)}(ed|ing|er))\\b`,'i')}
 function clozeOf(r){const x=EX[r[0]];if(!x)return null;const m=x.en.match(formRe(r[0]));if(!m)return null;
@@ -387,62 +389,42 @@ function exHTML(r,hl=true){const x=EX[r[0]];if(!x)return SAMPLE&&exBusy?'<div cl
 function opts4(r,key,pred){const pool=W.filter(x=>x!==r&&x[1]===r[1]&&x[5]!==r[5]&&x[0]!==r[0]&&(!pred||pred(x)));
   const samePos=pool.filter(x=>r[3]&&x[3]===r[3]);const pick=shuffle((samePos.length>20?samePos:pool).slice()).slice(0,3);return shuffle([r,...pick])}
 let K={q:[],i:0,done:0,total:0,ans:null,t0:0};
-const mkItems=(rows,isNew)=>rows.flatMap(r=>isNew?[{r,ph:'learn'},{r,ph:'ask'}]:[{r,ph:'ask'}]);
+const mkItems=(rows,isNew)=>rows.map(r=>({r,ph:'ask',fresh:!!isNew}));
 function startCards(){const due=dueList();const nw=newList(Math.max(0,S.o.newPer-newToday()));
-  K={q:[...mkItems(due,false),...mkItems(nw,true)],i:0,done:0,total:due.length+nw.length,ans:null};ensureEx([...nw,...due]);renderCard()}
-function pickType(r){const t=['mean','rev'];if(picURL(r))t.push('pic');if(clozeOf(r))t.push('cloze','cloze');return t[Math.floor(Math.random()*t.length)]}
-function renderCard(){
+  K={q:[...mkItems(due,false),...mkItems(nw,true)],i:0,done:0,total:due.length+nw.length,ans:null};renderCard()}
+// Kelime kartı: yalnızca İngilizce kelime + 4 Türkçe şık (görsel yok, ters soru yok)
+function renderCard(){clearTimeout(K.tm);
   const b=$('#k-body');$('#k-prog').style.width=(K.total?100*K.done/K.total:0)+'%';
   if(K.i>=K.q.length){$('#k-count').textContent='';
     const more=W.filter(r=>!S.p[r[0]]&&inFilter(r)).length;
     b.innerHTML=`<div class="empty"><h3>${K.total?'Bugünlük bitti':'Şu an çalışılacak kart yok'}</h3><p class="muted">${K.total?K.total+' kelime çalıştın. Tekrarlar zamanı gelince geri dönecek.':'Tekrarların güncel ve günlük yeni kelime hakkın doldu.'}</p><div class="row" style="justify-content:center"><button id="k-more">10 yeni kelime daha</button><button id="k-quiz">Yazma çalış</button></div><p class="muted" style="margin-top:14px">Seçili seviyelerde ${more} yeni kelime kaldı.</p></div>`;
-    $('#k-quiz').onclick=()=>location.hash='yazma';$('#k-more').onclick=()=>{const nw=newList(10);K={q:mkItems(nw,true),i:0,done:0,total:nw.length,ans:null};ensureEx(nw);renderCard()};return}
+    $('#k-quiz').onclick=()=>location.hash='yazma';$('#k-more').onclick=()=>{const nw=newList(10);K={q:mkItems(nw,true),i:0,done:0,total:nw.length,ans:null};renderCard()};return}
   const it=K.q[K.i],r=it.r,st=stOf(r[0]);
   $('#k-count').textContent=`${K.total-K.done} kelime kaldı`;
-  const tag=`<span class="tag">${r[1]}${r[2]?' (tahmini)':''} · ${it.ph==='learn'?'Yeni kelime':STN[st]}</span><button class="say" id="k-say" aria-label="Sesli oku">${SPK}</button>`;
-  const pic=picURL(r)?picTag(r):(DRAWING.has(r[0])?'<div class="picbox">Görsel çiziliyor…</div>':'');
-  const tools=`<div class="tools">${SAMPLE?`<button id="k-draw">${ART[r[0]]?'Yeniden çiz':picURL(r)?'Yapay zeka çizsin':'Görsel çiz'}</button>`:''}${ART[r[0]]?'<button id="k-rm">Görseli kaldır</button>':''}</div>`;
-  if(it.ph==='learn'){it.ph='ask';it.fresh=true;it.type='mean'}
-  if(false){
-    b.innerHTML=`<div class="card learn">${tag}${pic}<div class="w">${esc(r[0])}</div><div class="ipa">${esc(r[4])} ${r[3]?'· '+esc(r[3]):''}</div><div class="tr">${esc(r[5])}</div>${r[6].length?`<div class="alts">${r[6].map(esc).join('<br>')}</div>`:''}${r[8].length?`<div class="alts">Kalıplar: ${r[8].map(esc).join(', ')}</div>`:''}</div>
-    ${exHTML(r)}<div class="grades" style="grid-template-columns:1fr"><button id="k-next" class="g4">Anladım, beni test et</button></div>${tools}`;
-    $('#k-next').onclick=()=>{K.i++;renderCard()};if(S.o.auto)speak(r[0]);
-  }else{
-    if(!it.type)it.type=pickType(r);if(it.type==='cloze'&&!clozeOf(r))it.type='mean';
-    const ty=it.type,cz=ty==='cloze'?clozeOf(r):null;
-    const os=it.os||(it.os=ty==='cloze'?opts4(r,0,x=>!/\s/.test(x[0])):opts4(r));
-    let q;
-    if(ty==='mean')q=`${pic}<div class="w">${esc(r[0])}</div><div class="ipa">${esc(r[4])}</div><div class="hint">Türkçe anlamı hangisi?</div>`;
-    else if(ty==='rev')q=`<div class="tr" style="color:#fff;font-size:28px">${esc(r[5])}</div><div class="hint">İngilizcesi hangisi?</div>`;
-    else if(ty==='pic')q=`${picTag(r,'lg')}<div class="hint">Resimdeki kelime hangisi?</div>`;
-    else q=`<div class="sent">${esc(cz.before)}<span class="blank">_____</span>${esc(cz.after)}</div><div class="hint">${esc(cz.tr)}</div><div class="hint">Boşluğa hangi kelime gelir?</div>`;
-    const lab=o=>ty==='mean'?o[5]:o[0];
-    b.innerHTML=`<div class="card" style="cursor:default">${tag.replace('id="k-say"',ty==='rev'||ty==='pic'||ty==='cloze'?'id="k-say" hidden':'id="k-say"')}${q}</div>
-    <div class="opts" id="k-opts">${os.map((o,i)=>`<button data-i="${i}">${i+1}. ${esc(lab(o))}</button>`).join('')}<button data-i="-1" class="idk">Bilmiyorum</button></div><div id="k-fb"></div>`;
-    K.t0=Date.now();K.ans=null;
-    b.querySelectorAll('#k-opts button').forEach(x=>x.onclick=()=>answer(+x.dataset.i));
-  }
+  const tag=`<span class="tag">${r[1]} · ${it.fresh?'Yeni kelime':STN[st]}</span><button class="say" id="k-say" aria-label="Sesli oku">${SPK}</button>`;
+  const os=it.os||(it.os=opts4(r));
+  b.innerHTML=`<div class="card kq" style="cursor:default">${tag}<div class="w">${esc(r[0])}</div></div>
+  <div class="opts" id="k-opts">${os.map((o,i)=>`<button data-i="${i}">${i+1}. ${esc(o[5])}</button>`).join('')}<button data-i="-1" class="idk">Bilmiyorum</button></div><div id="k-fb"></div>`;
+  K.t0=Date.now();K.ans=null;
+  b.querySelectorAll('#k-opts button').forEach(x=>x.onclick=()=>answer(+x.dataset.i));
   $('#k-say').onclick=e=>{e.stopPropagation();speak(r[0])};
-  b.querySelectorAll('[data-sayex]').forEach(x=>x.onclick=()=>speak(x.dataset.sayex));
-  if($('#k-draw'))$('#k-draw').onclick=()=>drawArt(r,true);
-  if($('#k-up'))$('#k-up').onclick=()=>pickImage(r);
-  if($('#k-rm'))$('#k-rm').onclick=()=>removeArt(r);
-  if(!picURL(r)&&S.o.autoArt!==false)drawArt(r,false);
+  if(S.o.auto)speak(r[0]);
 }
 function answer(i){if(K.ans!==null)return;const it=K.q[K.i],r=it.r,ok=i>=0&&it.os[i]===r;K.ans=ok;
   const fast=Date.now()-K.t0<4000,p=S.p[r[0]];
-  const g=!ok?1:(fast&&p&&p[3]>=2?4:3);const ivl=(it.fresh&&!ok)?null:schedule(r[0],g);if(!ok)missAdd(r[0]);
+  schedule(r[0],!ok?1:(fast&&p&&p[3]>=2?4:3));if(!ok)missAdd(r[0]);
   document.querySelectorAll('#k-opts button').forEach(x=>{const j=+x.dataset.i;x.disabled=true;if(j>=0&&it.os[j]===r)x.classList.add('right')});
   if(!ok&&i>=0)document.querySelector(`#k-opts button[data-i="${i}"]`).classList.add('wrong');
-  $('#k-fb').innerHTML=`<div class="fb ${ok?'okk':'bad'}"><b>${ok?'Doğru!':it.fresh?'Yeni kelime:':'Yanlış.'}</b> ${esc(r[0])} = ${esc(r[5])}<span class="muted"> · ${ok?'bir sonraki tekrar: '+ivlTxt(ivl):(it.fresh?'yeni kelime, ':'')+'birazdan tekrar soracağım'}</span>${it.fresh&&r[6].length?`<div class="muted">${r[6].map(esc).join(' · ')}</div>`:''}${it.fresh&&r[8].length?`<div class="muted">Kalıplar: ${r[8].map(esc).join(', ')}</div>`:''}</div>${exHTML(r)}<div class="grades" style="grid-template-columns:1fr"><button id="k-cont" class="g4">Devam (Enter)</button></div>`;
-  $('#k-fb').querySelectorAll('[data-sayex]').forEach(x=>x.onclick=()=>speak(x.dataset.sayex));
-  $('#k-cont').onclick=nextCard;$('#k-cont').focus();speak(r[0]);
-  if(!ok){it.type=null;it.os=null;it.fresh=false;K.q.splice(Math.min(K.i+4,K.q.length),0,{r,ph:'ask'})}else K.done++}
-function nextCard(){K.i++;K.ans=null;renderCard()}
+  $('#k-fb').innerHTML=ok?`<div class="fb okk"><b>Doğru!</b></div>`
+    :`<div class="fb bad"><b>${esc(r[0])}</b> = ${esc(r[5])}<div class="muted">Bilmediklerim listesine ve hatırlatmalara eklendi. Birazdan tekrar soracağım.</div></div><div class="grades" style="grid-template-columns:1fr"><button id="k-cont" class="g4">Devam</button></div>`;
+  if(!ok){$('#k-cont').onclick=nextCard;
+    // yanlış kelime birkaç kelime sonra yine aynı şekilde sorulur
+    const at=Math.min(K.i+4,K.q.length);K.q.splice(at,0,{r,ph:'ask'})}else K.done++;
+  speak(r[0]);K.tm=setTimeout(nextCard,ok?800:2600)}
+function nextCard(){clearTimeout(K.tm);if(K.ans===null)return;K.i++;K.ans=null;renderCard()}
 document.addEventListener('keydown',e=>{if(cur!=='kartlar'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   const it=K.q[K.i];if(!it)return;
-  if(it.ph==='learn'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();K.i++;renderCard()}
-  else if(K.ans===null&&'1234'.includes(e.key)&&e.key)answer(+e.key-1);
+  if(K.ans===null&&'1234'.includes(e.key)&&e.key)answer(+e.key-1);
   else if(K.ans!==null&&(e.key==='Enter'||e.key===' ')){e.preventDefault();nextCard()}});
 
 // ---------- quiz
@@ -486,16 +468,17 @@ LV.forEach(l=>$('#d-lv').insertAdjacentHTML('beforeend',`<option>${l}</option>`)
 SRC.forEach(s=>$('#d-src').insertAdjacentHTML('beforeend',`<option>${s}</option>`));
 const fold=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i');
 function filterDict(){const q=fold($('#d-q').value.trim()),st=$('#d-st').value,lv=$('#d-lv').value,sr=$('#d-src').value;
-  D.rows=W.filter(r=>(!lv||r[1]===lv)&&(!sr||r[7]&(1<<SRC.indexOf(sr)))&&(!st||stOf(r[0])===st)&&(!q||r[0].includes(q)||r._f.includes(q)));
+  D.rows=W.filter(r=>(!lv||r[1]===lv)&&(!sr||r[7]&(1<<SRC.indexOf(sr)))&&(!st||(st==='miss'?(S.miss||[]).includes(r[0]):stOf(r[0])===st))&&(!q||r[0].includes(q)||r._f.includes(q)));
   if(q)D.rows.sort((a,b)=>(b[0]===q)-(a[0]===q)||(b[0].startsWith(q))-(a[0].startsWith(q)));
   D.page=0;renderDict()}
 function renderDict(){const per=50,n=D.rows.length,pages=Math.max(1,Math.ceil(n/per));D.page=Math.min(D.page,pages-1);
   $('#d-info').textContent=`${n} kelime`;$('#d-page').textContent=`${D.page+1} / ${pages}`;
   $('#d-prev').disabled=D.page===0;$('#d-next').disabled=D.page>=pages-1;
   $('#d-body').innerHTML=D.rows.slice(D.page*per,D.page*per+per).map(r=>{const st=stOf(r[0]);
-    return`<tr><td>${picURL(r)?`<img class="pic sm" src="${picURL(r)}" alt="" style="float:left;margin-right:10px">`:''}<span class="en">${esc(r[0])}</span> <button class="say" data-say="${esc(r[0])}" aria-label="Sesli oku" style="min-height:32px;padding:0 8px;background:none">${SPK}</button><br><span class="muted" style="font-size:14px">${esc(r[4])} ${esc(r[3])}</span></td><td>${esc(r[5])}${r[6].length?`<br><span class="muted" style="font-size:14px">${r[6].map(esc).join(' · ')}</span>`:''}</td><td><span class="pill${r[2]?' est':''}" title="${r[2]?'tahmini':''}">${r[1]}</span><br><span class="muted" style="font-size:13px">${SRC.filter((s,i)=>r[7]&(1<<i)).join(', ')}</span></td><td><span class="st ${st}">${STN[st]}</span></td><td>${st==='mst'?`<button data-forget="${esc(r[0])}">Unut</button>`:`<button data-know="${esc(r[0])}">Biliyorum</button>`}</td></tr>`}).join('')}
+    return`<tr><td>${picURL(r)?`<img class="pic sm" src="${picURL(r)}" alt="" style="float:left;margin-right:10px">`:''}<span class="en">${esc(r[0])}</span> <button class="say" data-say="${esc(r[0])}" aria-label="Sesli oku" style="min-height:32px;padding:0 8px;background:none">${SPK}</button><br><span class="muted" style="font-size:14px">${esc(r[4])} ${esc(r[3])}</span></td><td>${esc(r[5])}${r[6].length?`<br><span class="muted" style="font-size:14px">${r[6].map(esc).join(' · ')}</span>`:''}</td><td><span class="pill${r[2]?' est':''}" title="${r[2]?'tahmini':''}">${r[1]}</span><br><span class="muted" style="font-size:13px">${SRC.filter((s,i)=>r[7]&(1<<i)).join(', ')}</span></td><td><span class="st ${st}">${STN[st]}</span></td><td>${st==='mst'?`<button data-forget="${esc(r[0])}">Unut</button>`:`<button data-know="${esc(r[0])}">Biliyorum</button>`}${(S.miss||[]).includes(r[0])?`<br><span class="pill miss">Bilmediklerim</span> <button data-unmiss="${esc(r[0])}" style="min-height:32px;font-size:13px">Çıkar</button>`:''}</td></tr>`}).join('')}
 $('#d-body').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
   if(t.dataset.say)speak(t.dataset.say);
+  if(t.dataset.unmiss){S.miss=(S.miss||[]).filter(w=>w!==t.dataset.unmiss);save();try{window.onMiss&&window.onMiss()}catch(e){}if($('#d-st').value==='miss')filterDict();else renderDict()}
   if(t.dataset.know){const w=t.dataset.know,d=today();S.p[w]=[d+60,60,270,4,0,Date.now()];save();renderDict()}
   if(t.dataset.forget){delete S.p[t.dataset.forget];S.del=S.del||{};S.del[t.dataset.forget]=Date.now();save();renderDict()}});
 let dt;$('#d-q').oninput=()=>{clearTimeout(dt);dt=setTimeout(filterDict,150)};
@@ -554,7 +537,7 @@ function route(){let h=location.hash.slice(1);if(!['ana','kartlar','quiz','sozlu
   document.querySelectorAll('#nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+h;a.classList.toggle('on',on);if(on){const n=a.parentNode;if(n.scrollWidth>n.clientWidth)n.scrollLeft=a.offsetLeft-n.clientWidth/2+a.offsetWidth/2}});
   if(!W.length)return;
   if(h==='ana')renderHome();if(h==='kartlar'&&(prev!=='kartlar'||!K.q.length))startCards();if(h==='quiz')startQuiz();
-  if(h==='sozluk'){if(!D.rows.length&&!$('#d-q').value)filterDict();else renderDict()}if(h==='ayarlar')renderSet();if(h==='seviye'&&(prev!=='seviye'||!T.q.length))startTest();
+  if(h==='sozluk'){if((!D.rows.length&&!$('#d-q').value)||$('#d-st').value==='miss')filterDict();else renderDict()}if(h==='ayarlar')renderSet();if(h==='seviye'&&(prev!=='seviye'||!T.q.length))startTest();
   if(window.APP&&APP.views[h])APP.views[h](prev!==h)}
 addEventListener('hashchange',route);
 document.addEventListener('click',e=>{if(e.target.id==='o-refresh'){e.preventDefault();Promise.resolve(window.caches&&caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x))))).catch(()=>{}).then(()=>location.reload())}});
@@ -591,11 +574,11 @@ async function initSync(){try{if(!window.claude?.use)return;const [db,user]=awai
 function setArt(w,a){if(AURL[w]&&AURL[w].startsWith('blob:'))URL.revokeObjectURL(AURL[w]);delete AURL[w];if(a)ART[w]=a;else delete ART[w];
   try{localStorage.setItem('dillapp.art',JSON.stringify(ART))}catch(e){}}
 try{Object.assign(ART,JSON.parse(localStorage.getItem('dillapp.art')||'{}'))}catch(e){}
-function refreshPics(){if(cur==='kartlar')renderCard();else if(cur==='sozluk')renderDict();else if(cur==='ana')renderHome()}
+function refreshPics(){if(cur==='sozluk')renderDict();else if(cur==='ana')renderHome()}
 async function saveArt(w,a){setArt(w,a);try{if(DB)await DB.doc('art/'+artId(w)).set({w,...a,t:Date.now()})}catch(e){}}
 async function removeArt(r){setArt(r[0],null);try{if(DB)await DB.doc('art/'+artId(r[0])).delete()}catch(e){}refreshPics()}
 async function drawArt(r,force){const w=r[0];if(!SAMPLE||DRAWING.has(w)||(!force&&(ART[w]||drawFail>2)))return;
-  DRAWING.add(w);if(cur==='kartlar'&&K.q[K.i]&&K.q[K.i].r===r)renderCard();
+  DRAWING.add(w);
   const prompt=`Draw a flashcard illustration that helps a Turkish learner remember the English word "${w}" (Turkish meaning: ${r[5]}; part of speech: ${r[3]||'unknown'}).
 Rules: one self-contained SVG, viewBox="0 0 200 200", flat colourful style with bold shapes, friendly and instantly recognisable. For an abstract word, show a clear everyday scene or visual metaphor of the meaning (people, objects, arrows, expressions). Absolutely no letters, words or numbers in the image. No script elements, no foreignObject, no external links, no embedded images. Keep it under 6 KB.
 Reply with only the SVG code, starting with <svg and ending with </svg>.`;

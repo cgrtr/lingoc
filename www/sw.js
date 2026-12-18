@@ -1,4 +1,4 @@
-const V='lingoc-v10';
+const V='lingoc-v11';
 const FILES=['./','index.html','mod.js','notif.js','shim.js','words.json','images.json','content.json','grammar.json','yds.json','guide.json','manifest.webmanifest','icon-192.png','icon-512.png','logo.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>{const old=ks.filter(k=>k!==V);return Promise.all(old.map(k=>caches.delete(k))).then(()=>self.clients.claim()).then(()=>{if(old.length)return self.clients.matchAll({type:'window'}).then(cs=>Promise.all(cs.map(c=>c.navigate(c.url).catch(()=>{}))))})}))});

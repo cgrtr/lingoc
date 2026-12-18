@@ -9,6 +9,7 @@ var SLOTS={3:[[9,30],[13,30],[21,0]],4:[[9,0],[12,30],[15,30],[21,0]]};
 function cfg(){var d={words:true,puzzle:true,per:4};try{var x=JSON.parse(localStorage.getItem(KEY)||'{}');for(var k in x)d[k]=x[k]}catch(e){}return d}
 function setCfg(c){localStorage.setItem(KEY,JSON.stringify(c))}
 var A=function(){return window.APP};
+function wt(r){return r[0]+" – "+r[5]}
 function list(){var a=A();if(!a)return[];var S=a.S,I=a.IDX||{};
   return (S.miss||[]).filter(function(w){var p=S.p[w],r=I[w];return r&&!(p&&p[1]>=21)}).map(function(w){return I[w]})}
 function dayNo(d){return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/864e5)}
@@ -20,7 +21,7 @@ async function plan(){if(!LN)return;var c=cfg();
   for(var d=0;d<DAYS;d++){var day=new Date(now.getFullYear(),now.getMonth(),now.getDate()+d);
     if(L.length)slots.forEach(function(t,si){var at=new Date(day.getFullYear(),day.getMonth(),day.getDate(),t[0],t[1]);if(at<=now)return;
       var k=dayNo(day)*slots.length+si,r=L[k%L.length];
-      out.push({id:1000+d*10+si,title:'Tekrar: '+r[0]+(r[4]?'  '+r[4]:''),body:r[5]+(r[3]?' ('+r[3]+')':'')+(L.length>1?'  ·  '+(k%L.length+1)+'/'+L.length:''),
+      out.push({id:1000+d*10+si,title:wt(r),body:'',
         schedule:{at:at,allowWhileIdle:true},extra:{h:'kartlar'},smallIcon:'ic_stat_lingoc',iconColor:'#2340d9',channelId:'words'})});
     if(c.puzzle){var pt=new Date(day.getFullYear(),day.getMonth(),day.getDate(),18,0);
       if(pt>now)out.push({id:5000+d,title:'Günün bulmacası hazır 🧩',body:'Kelime avı seni bekliyor. 5 dakikanı ayır, bugünkü bulmacayı çöz!',
@@ -55,7 +56,7 @@ document.addEventListener('DOMContentLoaded',function(){var dev=document.getElem
     b.querySelector('#nf-on').onclick=async function(){read();try{var p=await LN.requestPermissions();if(p.display!=='granted'){msg.textContent='İzin verilmedi. Telefonun Ayarlar > Uygulamalar > Lingoc > Bildirimler kısmından açabilirsin.';return}
       await plan();var pend=await LN.getPending();msg.textContent='Tamam! Önümüzdeki '+DAYS+' gün için '+pend.notifications.length+' bildirim planlandı. Uygulamayı her açtığında yenilenir.'}catch(e){msg.textContent='Olmadı: '+(e.message||e)}};
     b.querySelector('#nf-test').onclick=async function(){try{var p=await LN.requestPermissions();if(p.display!=='granted')return;var L=list(),r=L[0];
-      await LN.schedule({notifications:[{id:9999,title:r?'Tekrar: '+r[0]+(r[4]?'  '+r[4]:''):'Lingoc',body:r?r[5]:'Bildirimler çalışıyor 🎉',schedule:{at:new Date(Date.now()+5000),allowWhileIdle:true},extra:{h:'kartlar'},smallIcon:'ic_stat_lingoc',iconColor:'#2340d9',channelId:'words'}]});
+      await LN.schedule({notifications:[{id:9999,title:r?wt(r):'Lingoc',body:r?'':'Bildirimler çalışıyor 🎉',schedule:{at:new Date(Date.now()+5000),allowWhileIdle:true},extra:{h:'kartlar'},smallIcon:'ic_stat_lingoc',iconColor:'#2340d9',channelId:'words'}]});
       msg.textContent='5 saniye içinde bir deneme bildirimi gelecek.'}catch(e){msg.textContent='Olmadı: '+(e.message||e)}}}
   draw();window.addEventListener('hashchange',function(){if(location.hash==='#ayarlar')draw()})});
 })();
