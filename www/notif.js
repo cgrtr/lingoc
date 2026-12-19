@@ -10,15 +10,18 @@ function cfg(){var d={words:true,puzzle:true,per:4};try{var x=JSON.parse(localSt
 function setCfg(c){localStorage.setItem(KEY,JSON.stringify(c))}
 var A=function(){return window.APP};
 function wt(r){return r[0]+" – "+r[5]}
-function list(){var a=A();if(!a)return[];var S=a.S,I=a.IDX||{};
+// Son 5 günde yanlış yapılan kelimeler varsa bildirimler sadece onları döndürür; yoksa tüm yanlışlar (öğrenilmemiş olanlar)
+function list(at){var a=A();if(!a)return[];var S=a.S,I=a.IDX||{},T=S.missT||{},lim=(at||Date.now())-5*864e5;
+  var rec=(S.miss||[]).filter(function(w){return I[w]&&(T[w]||0)>=lim}).sort(function(x,y){return T[y]-T[x]});
+  if(rec.length)return rec.map(function(w){return I[w]});
   return (S.miss||[]).filter(function(w){var p=S.p[w],r=I[w];return r&&!(p&&p[1]>=21)}).map(function(w){return I[w]})}
 function dayNo(d){return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/864e5)}
 
 async function plan(){if(!LN)return;var c=cfg();
   try{var perm=await LN.checkPermissions();if(perm.display!=='granted')return}catch(e){return}
   try{var pend=await LN.getPending();if(pend.notifications.length)await LN.cancel({notifications:pend.notifications.map(function(n){return{id:n.id}})})}catch(e){}
-  var now=new Date(),out=[],L=c.words?list():[],slots=SLOTS[c.per]||SLOTS[4];
-  for(var d=0;d<DAYS;d++){var day=new Date(now.getFullYear(),now.getMonth(),now.getDate()+d);
+  var now=new Date(),out=[],L,slots=SLOTS[c.per]||SLOTS[4];
+  for(var d=0;d<DAYS;d++){var day=new Date(now.getFullYear(),now.getMonth(),now.getDate()+d);L=c.words?list(day.getTime()):[];
     if(L.length)slots.forEach(function(t,si){var at=new Date(day.getFullYear(),day.getMonth(),day.getDate(),t[0],t[1]);if(at<=now)return;
       var k=dayNo(day)*slots.length+si,r=L[k%L.length];
       out.push({id:1000+d*10+si,title:wt(r),body:'',

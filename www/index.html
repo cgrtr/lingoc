@@ -42,10 +42,18 @@ nav a.on{background:rgba(255,255,255,.18);box-shadow:inset 0 -3px 0 var(--sun)}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center}
 .hero h2{font-size:clamp(32px,5vw,50px)}
 .hero p{color:#dfe4ff;max-width:56ch}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:20px}
 .stat{background:rgba(255,255,255,.1);border-radius:14px;padding:12px 14px}
 .stat b{display:block;font:700 30px/1.1 Rubik,sans-serif}
 .stat span{font-size:14px;color:#dfe4ff}
+button.stat{display:block;text-align:left;color:#fff;font:inherit;min-height:0;height:auto;border:0;cursor:pointer;position:relative}
+button.stat:after{content:'›';position:absolute;right:12px;top:8px;font-size:22px;opacity:.7}
+button.stat:hover,button.stat:focus-visible{background:rgba(255,255,255,.2)}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kmodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 14px}
+.kmodes button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;height:auto;min-height:64px;padding:8px 12px;background:var(--soft);color:inherit;text-align:left;font-size:15px;line-height:1.2}
+.kmodes button b{font:700 22px/1 Rubik,sans-serif}
+.kmodes button.on{background:var(--blue);color:#fff}
 .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
 .cta button{background:var(--sun);color:#121527;font-size:17px;padding:0 22px}
 .cta button.ghost{background:rgba(255,255,255,.14);color:#fff}
@@ -192,8 +200,9 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding
 <h2 id="greet">Bugün çalışacak kelimeler hazır</h2>
 <p>8800'den fazla kelime: Oxford 3000/5000, NGSL, AWL, NAWL ve YDS/YÖKDİL listeleri tek yerde, Türkçe anlamları ve seviyeleriyle. Kartlar aralıklı tekrarla geri gelir, unuttuğun kelime daha sık karşına çıkar.</p>
 <div class="stats">
-<div class="stat"><b id="s-due">0</b><span>bugün tekrar</span></div>
-<div class="stat"><b id="s-new">0</b><span>yeni kelime hakkı</span></div>
+<button class="stat go" data-km="tekrar"><b id="s-due">0</b><span>bugün tekrar</span></button>
+<button class="stat go" data-km="yeni"><b id="s-new">0</b><span>yeni kelime</span></button>
+<button class="stat go" data-km="yanlis"><b id="s-miss">0</b><span>yanlışlarım</span></button>
 <div class="stat"><b id="s-streak">0</b><span>gün seri</span></div>
 </div>
 <div class="cta"><button id="go-study">Kelime çalış</button><button class="ghost" id="go-quiz">Quiz çöz</button></div>
@@ -220,6 +229,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding
 
 <div id="v-kartlar" class="hide"><section class="band"><div class="wrap panel">
 <div class="row" style="justify-content:space-between"><h2 style="font-size:32px">Kartlar</h2><span class="muted" id="k-count"></span></div>
+<div class="kmodes" id="k-modes"></div>
 <div class="prog"><i id="k-prog" style="width:0"></i></div>
 <div id="k-body"></div>
 </div></section></div>
@@ -252,7 +262,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding
 </div></section></div>
 
 <div id="v-ayarlar" class="hide"><section class="band"><div class="wrap panel">
-<h2 style="font-size:32px">Ayarlar</h2><p class="muted" style="font-size:14px">Sürüm 12.18 (yeni kelime kartı) · <a href="#ayarlar" id="o-refresh">Uygulamayı yenile</a></p>
+<h2 style="font-size:32px">Ayarlar</h2><p class="muted" style="font-size:14px">Sürüm 12.19 (tekrar / yeni / yanlışlarım) · <a href="#ayarlar" id="o-refresh">Uygulamayı yenile</a></p>
 <div class="box">
 <label for="o-new"><b>Günlük yeni kelime</b></label>
 <div class="row" style="margin-top:8px"><input id="o-new" type="number" min="0" max="200" step="5" style="width:120px"><span class="muted">Önerilen: 10–30</span></div>
@@ -304,7 +314,10 @@ if(!S.o.v2){S.o.order='pic';S.o.v2=1}
 if(!S.miss)S.miss=Object.keys(S.p).filter(w=>S.p[w]&&S.p[w][4]>0).sort((x,y)=>(S.p[x][5]||0)-(S.p[y][5]||0));
 // p[word]=[due,ivl,ease,reps,lapses,t]
 // miss: words answered wrong or 'Bilmiyorum', in first-miss order (used by reminder notifications)
-const missAdd=w=>{if(!S.miss)S.miss=[];if(!S.miss.includes(w)){S.miss.push(w);save()}try{window.onMiss&&window.onMiss()}catch(e){}};
+if(!S.missT){S.missT={};(S.miss||[]).forEach(w=>{if(S.p[w])S.missT[w]=S.p[w][5]||0})}
+// missT[word]=son yanlış zamanı: son 5 günde yanlış yapılanlar her gün tekrar sorulur
+const MISS_DAYS=5,recentMiss=()=>{const lim=Date.now()-MISS_DAYS*864e5;return(S.miss||[]).filter(w=>IDX[w]&&(S.missT[w]||0)>=lim).sort((a,b)=>S.missT[b]-S.missT[a])};
+const missAdd=w=>{if(!S.miss)S.miss=[];S.missT[w]=Date.now();if(!S.miss.includes(w))S.miss.push(w);save();try{window.onMiss&&window.onMiss()}catch(e){}};
 const save=()=>{S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};queueSync()};
 
 const stOf=w=>{const r=S.p[w];if(!r)return'new';if(r[1]>=21)return'mst';if(r[3]<2||r[1]<3)return'lrn';return'rev'};
@@ -334,6 +347,11 @@ function preview(w,g){const r=S.p[w];let ivl=r?r[1]:0,ease=r?r[2]:250,reps=r?r[3
   return ivlTxt(reps===0?4:Math.round(Math.max(ivl,1)*ease/100*1.3))}
 
 function dueList(){const d=today();return W.filter(r=>S.p[r[0]]&&S.p[r[0]][0]<=d&&S.p[r[0]][1]<3650).sort((a,b)=>S.p[a[0]][0]-S.p[b[0]][0])}
+// Tekrar: zamanı gelenler + son 5 günde yanlış yapılıp bugün henüz sorulmamış olanlar
+function tekrarList(){const t0=new Date().setHours(0,0,0,0),seen=new Set(),out=[];
+  for(const r of dueList()){seen.add(r[0]);out.push(r)}
+  for(const w of recentMiss()){const p=S.p[w];if(!seen.has(w)&&p&&(p[5]||0)<t0){seen.add(w);out.push(IDX[w])}}
+  return out}
 function newList(n){if(n<=0)return[];let c=W.filter(r=>!S.p[r[0]]&&inFilter(r));
   if(S.o.order==='lvl'){c=shuffle(c.slice());c.sort((a,b)=>LV.indexOf(a[1])-LV.indexOf(b[1])||a[2]-b[2])}
   else if(S.o.order==='rand')c=shuffle(c.slice());
@@ -344,8 +362,8 @@ function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.r
 
 // ---------- home
 function renderHome(){renderPlaced();if(window.APP)APP.homeSkills();
-  const due=dueList().length,left=Math.max(0,S.o.newPer-newToday());
-  $('#s-due').textContent=due;$('#s-new').textContent=left;
+  const due=tekrarList().length,left=Math.max(0,S.o.newPer-newToday());
+  $('#s-due').textContent=tekrarList().length;$('#s-new').textContent=left;$('#s-miss').textContent=recentMiss().length;
   $('#s-streak').textContent=(S.last>=today()-1)?S.streak:0;
   const learned=Object.keys(S.p).length;
   $('#greet').textContent=learned?(due?`Bugün ${due} kelimeyi tekrar etme zamanı`:'Tekrarların bitti, yeni kelimelere geç'):'İngilizce kelime öğrenmeye başla';
@@ -361,7 +379,8 @@ $('#lvls').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)re
   S.o.lv=S.o.lv.includes(l)?S.o.lv.filter(x=>x!==l):[...S.o.lv,l];if(!S.o.lv.length)S.o.lv=[l];save();renderHome()});
 $('#srcf').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const s=b.dataset.s;
   S.o.src=!s?[]:S.o.src.includes(s)?S.o.src.filter(x=>x!==s):[...S.o.src,s];save();renderHome()});
-$('#go-study').onclick=()=>location.hash='kartlar';$('#go-quiz').onclick=()=>location.hash='quiz';
+$('#go-study').onclick=()=>{K.mode=null;K.q=[];location.hash='kartlar'};
+document.querySelectorAll('.stat.go').forEach(x=>x.onclick=()=>{K.want=x.dataset.km;location.hash='kartlar'});$('#go-quiz').onclick=()=>location.hash='quiz';
 
 // ---------- flashcards: learn new word, then multiple-choice questions (no self-rating)
 const EX={};try{Object.assign(EX,JSON.parse(localStorage.getItem('dillapp.ex')||'{}'))}catch(e){}
@@ -390,15 +409,25 @@ function opts4(r,key,pred){const pool=W.filter(x=>x!==r&&x[1]===r[1]&&x[5]!==r[5
   const samePos=pool.filter(x=>r[3]&&x[3]===r[3]);const pick=shuffle((samePos.length>20?samePos:pool).slice()).slice(0,3);return shuffle([r,...pick])}
 let K={q:[],i:0,done:0,total:0,ans:null,t0:0};
 const mkItems=(rows,isNew)=>rows.map(r=>({r,ph:'ask',fresh:!!isNew}));
-function startCards(){const due=dueList();const nw=newList(Math.max(0,S.o.newPer-newToday()));
-  K={q:[...mkItems(due,false),...mkItems(nw,true)],i:0,done:0,total:due.length+nw.length,ans:null};renderCard()}
+const KMN={tekrar:'Tekrar',yeni:'Yeni kelimeler',yanlis:'Yanlışlarım'};
+function renderModes(){const left=Math.max(0,S.o.newPer-newToday()),c={tekrar:tekrarList().length,yeni:left,yanlis:recentMiss().length};
+  $('#k-modes').innerHTML=Object.keys(KMN).map(m=>`<button data-km="${m}" class="${K.mode===m?'on':''}" aria-pressed="${K.mode===m}"><b>${c[m]}</b>${KMN[m]}</button>`).join('');
+  $('#k-modes').querySelectorAll('button').forEach(x=>x.onclick=()=>startCards(x.dataset.km))}
+function startCards(mode){clearTimeout(K.tm);let rows,fresh=false;
+  if(mode==='yeni'){rows=newList(Math.max(0,S.o.newPer-newToday()));fresh=true}
+  else if(mode==='yanlis')rows=shuffle(recentMiss().map(w=>IDX[w]));
+  else if(mode==='tekrar')rows=tekrarList();
+  else{K={q:[],i:0,done:0,total:0,ans:null,mode:null};renderModes();$('#k-count').textContent='';$('#k-prog').style.width='0';
+    $('#k-body').innerHTML=`<div class="empty"><h3>Ne çalışmak istersin?</h3><p class="muted">Yukarıdan seç: zamanı gelen <b>tekrarlar</b>, bugünkü <b>yeni kelimeler</b> ya da son ${MISS_DAYS} günde yanlış yaptığın kelimeler (<b>Yanlışlarım</b>).</p></div>`;return}
+  K={q:mkItems(rows,fresh),i:0,done:0,total:rows.length,ans:null,mode};renderModes();renderCard()}
 // Kelime kartı: yalnızca İngilizce kelime + 4 Türkçe şık (görsel yok, ters soru yok)
 function renderCard(){clearTimeout(K.tm);
   const b=$('#k-body');$('#k-prog').style.width=(K.total?100*K.done/K.total:0)+'%';
   if(K.i>=K.q.length){$('#k-count').textContent='';
     const more=W.filter(r=>!S.p[r[0]]&&inFilter(r)).length;
-    b.innerHTML=`<div class="empty"><h3>${K.total?'Bugünlük bitti':'Şu an çalışılacak kart yok'}</h3><p class="muted">${K.total?K.total+' kelime çalıştın. Tekrarlar zamanı gelince geri dönecek.':'Tekrarların güncel ve günlük yeni kelime hakkın doldu.'}</p><div class="row" style="justify-content:center"><button id="k-more">10 yeni kelime daha</button><button id="k-quiz">Yazma çalış</button></div><p class="muted" style="margin-top:14px">Seçili seviyelerde ${more} yeni kelime kaldı.</p></div>`;
-    $('#k-quiz').onclick=()=>location.hash='yazma';$('#k-more').onclick=()=>{const nw=newList(10);K={q:mkItems(nw,true),i:0,done:0,total:nw.length,ans:null};renderCard()};return}
+    renderModes();const emp={tekrar:'Şu an tekrar edilecek kelime yok. Zamanı gelince burada görünecekler.',yeni:'Bugünkü yeni kelime hakkın doldu ('+S.o.newPer+'). İstersen 10 kelime daha çalışabilirsin.',yanlis:'Son '+MISS_DAYS+' günde yanlış yaptığın kelime yok.'};
+    b.innerHTML=`<div class="empty"><h3>${K.total?KMN[K.mode]+' bitti':'Burada kart yok'}</h3><p class="muted">${K.total?K.total+' kelime çalıştın.'+(K.mode==='yanlis'?' Yanlışların son '+MISS_DAYS+' gün boyunca her gün tekrar sorulacak.':' Tekrarlar zamanı gelince geri dönecek.'):emp[K.mode]||''}</p><div class="row" style="justify-content:center"><button id="k-more">10 yeni kelime daha</button><button id="k-quiz">Yazma çalış</button></div><p class="muted" style="margin-top:14px">Seçili seviyelerde ${more} yeni kelime kaldı.</p></div>`;
+    $('#k-quiz').onclick=()=>location.hash='yazma';$('#k-more').onclick=()=>{const nw=newList(10);K={q:mkItems(nw,true),i:0,done:0,total:nw.length,ans:null,mode:'yeni'};renderModes();renderCard()};return}
   const it=K.q[K.i],r=it.r,st=stOf(r[0]);
   $('#k-count').textContent=`${K.total-K.done} kelime kaldı`;
   const tag=`<span class="tag">${r[1]} · ${it.fresh?'Yeni kelime':STN[st]}</span><button class="say" id="k-say" aria-label="Sesli oku">${SPK}</button>`;
@@ -536,7 +565,7 @@ function route(){let h=location.hash.slice(1);if(!['ana','kartlar','quiz','sozlu
   document.querySelectorAll('main>div').forEach(v=>v.classList.toggle('hide',v.id!=='v-'+h));
   document.querySelectorAll('#nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+h;a.classList.toggle('on',on);if(on){const n=a.parentNode;if(n.scrollWidth>n.clientWidth)n.scrollLeft=a.offsetLeft-n.clientWidth/2+a.offsetWidth/2}});
   if(!W.length)return;
-  if(h==='ana')renderHome();if(h==='kartlar'&&(prev!=='kartlar'||!K.q.length))startCards();if(h==='quiz')startQuiz();
+  if(h==='ana')renderHome();if(h==='kartlar'){if(K.want){const m=K.want;K.want=null;startCards(m)}else if(prev!=='kartlar'&&!(K.mode&&K.i<K.q.length))startCards(null);else if(prev!=='kartlar'){renderModes();renderCard()}}if(h==='quiz')startQuiz();
   if(h==='sozluk'){if((!D.rows.length&&!$('#d-q').value)||$('#d-st').value==='miss')filterDict();else renderDict()}if(h==='ayarlar')renderSet();if(h==='seviye'&&(prev!=='seviye'||!T.q.length))startTest();
   if(window.APP&&APP.views[h])APP.views[h](prev!==h)}
 addEventListener('hashchange',route);
